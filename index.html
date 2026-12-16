@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2042 : simulateur d'impôt sur le revenu</title>
+<meta name="claude:search" content="Simulateur de l'impôt sur le revenu français pour les revenus 2025 et 2024. On remplit salaires, retraites, loyers, placements et dépenses, et l'impôt estimé s'affiche en grand avec le barème par tranches. Chaque case a un bouton d'aide en langage simple et trois outils aident à choisir entre micro-foncier et réel, frais réels et 10 %, flat tax et barème. Export PDF de la simulation, à titre indicatif.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="2042">
+<meta name="theme-color" content="#0a2540">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap">
+<style>
+/* VOICE work: a calm money tool for people who know nothing about tax
+   IDEA the bracket ruler of the barème: your income laid along the five tranches
+   PICTURE the big estimated tax and a full-width strip of the five tranches filled up to your revenu par part
+   COLOUR deep sea #0a2540 band, sky #8fd3ff, white, signal pink #ff5c8a for the top rates
+   TYPE Hanken Grotesk 300 very large for the result, Hanken Grotesk for the rest
+   LAYOUT result band across the top; below, form left and detail right (sticky); phone: band, slim sticky bar, form, detail */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#071a2e);--ink:light-dark(#0a2540,#e6f0fa);--soft:light-dark(#4a5f78,#9fb4ca);--panel:light-dark(#f2f6fa,#0e2640);--line:light-dark(#d5e0ea,#1f3d5c);--field:light-dark(#ffffff,#0a1f36);--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--acc:light-dark(#0b63c5,#8fd3ff);--good:light-dark(#0b7a43,#5fe0a0);--warn:light-dark(#9a4a00,#ffc27a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+.top{background:var(--sea);color:#fff;padding-top:max(20px,env(safe-area-inset-top,0px));padding-bottom:28px}
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:600;text-wrap:balance}
+.seg{display:inline-flex;background:rgba(255,255,255,.1);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;min-height:40px;cursor:pointer;font-size:15px;color:inherit}
+.seg button[aria-pressed=true]{background:#fff;color:var(--sea);font-weight:600}
+.res{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px 40px;align-items:end;margin-top:26px}
+.big small{display:block;font-size:16px;color:var(--sky)}
+.big strong{display:block;font-weight:300;font-size:clamp(56px,9vw,104px);line-height:1;letter-spacing:-.03em;white-space:nowrap;margin-top:6px}
+.big span{display:block;margin-top:8px;color:#cfe3f5;font-size:15px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.14);border-radius:14px;overflow:hidden}
+.figs div{background:var(--sea);padding:10px 14px}
+.figs small{display:block;color:#a9c4de;font-size:13px}
+.figs b{font-size:22px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.figs .pay b{color:var(--pink)}.figs .back b{color:#7be3ad}
+.strip{margin-top:18px}
+.bar{display:flex;height:58px;border-radius:12px;overflow:hidden;gap:2px}
+.tr{position:relative;background:rgba(255,255,255,.08);overflow:hidden}
+.tr i{position:absolute;inset:0 auto 0 0;transition:width .35s ease}
+.tr em{position:absolute;left:8px;top:6px;font-style:normal;font-size:14px;font-weight:700;color:#fff;paint-order:stroke;white-space:nowrap}
+.tr u{position:absolute;left:8px;bottom:6px;text-decoration:none;font-size:13px;color:#fff;white-space:nowrap}
+.tr.dark em,.tr.dark u{color:var(--sea)}
+.axis{position:relative;height:22px;font-size:13px;color:#a9c4de}
+.axis span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap}
+.axis span:first-child{transform:none}
+.mark{position:relative;height:34px}
+.mark b{position:absolute;bottom:6px;transform:translateX(-50%);background:#fff;color:var(--sea);font-size:13px;padding:2px 8px;border-radius:8px;white-space:nowrap;transition:left .35s ease}
+.strip p{margin:6px 0 0;color:#cfe3f5;font-size:14px}
+.disc{margin:18px 0 0;font-size:13px;color:#a9c4de;max-width:80ch}
+.mini{position:sticky;top:0;z-index:5;background:var(--sea);color:#fff;display:none;align-items:center;justify-content:space-between;gap:10px;padding:10px max(16px,4vw);font-size:15px}
+.mini b{font-size:20px;white-space:nowrap}
+.mini a{color:var(--sky);white-space:nowrap}
+.mini.on{display:flex}
+main.wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px;padding-top:28px;padding-bottom:40px;align-items:start}
+.intro{background:var(--panel);border-radius:14px;padding:12px 16px;color:var(--soft);font-size:15px;margin:0 0 18px}
+h2{font-size:20px;line-height:1.2;margin:26px 0 10px;font-weight:700;letter-spacing:-.01em}
+h2:first-of-type{margin-top:0}
+.pan{background:var(--panel);border-radius:16px;padding:2px 16px}
+.row{display:flex;align-items:center;gap:10px 14px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row:last-child{border-bottom:0}
+.row[hidden]{display:none}
+.lab{flex:1 1 15em;display:flex;flex-direction:column}
+.lab>span{display:flex;align-items:center;gap:2px}
+.lab small{color:var(--soft);font-size:13px}
+.q{flex:none;width:40px;height:40px;margin:-6px 0;border:0;background:none;cursor:pointer;display:grid;place-items:center;border-radius:50%}
+.q::before{content:"?";width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--bg);font-weight:700;font-size:14px;display:grid;place-items:center;line-height:1}
+.q:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.money{display:flex;align-items:center;gap:6px;margin-left:auto}
+.money input{width:8.5em;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:0 12px;text-align:right;font-size:16px;font-variant-numeric:tabular-nums}
+.money span{color:var(--soft);min-width:1.2em}
+.cnt{display:flex;align-items:center;gap:4px;margin-left:auto}
+.cnt button{width:44px;height:44px;border:1px solid var(--line);background:var(--field);border-radius:10px;font-size:20px;cursor:pointer}
+.cnt output{min-width:2.2em;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.sw{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:16px;background:var(--line);position:relative;cursor:pointer;margin:0 0 0 auto;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+.sw:checked{background:var(--acc)}.sw:checked::after{left:23px}
+select{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:0 10px;font-size:16px;margin-left:auto;max-width:100%}
+.opts{display:inline-flex;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:3px;margin-left:auto}
+.opts button{border:0;background:none;padding:8px 12px;border-radius:9px;min-height:40px;cursor:pointer;font-size:15px}
+.opts button[aria-pressed=true]{background:var(--acc);color:var(--bg);font-weight:600}
+.choose{width:100%;display:flex;align-items:center;gap:10px;border:1px dashed var(--acc);background:none;color:var(--acc);border-radius:12px;min-height:46px;padding:8px 14px;cursor:pointer;font-weight:600;text-align:left;margin:2px 0}
+.choose::before{content:"";width:18px;height:18px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 21 15 9l-2-2L1 19zM16 2l1 2.5L19.5 5 17 6l-1 2.5L15 6l-2.5-1L15 4zM21 9l.7 1.3L23 11l-1.3.7L21 13l-.7-1.3L19 11l1.3-.7z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 21 15 9l-2-2L1 19zM16 2l1 2.5L19.5 5 17 6l-1 2.5L15 6l-2.5-1L15 4zM21 9l.7 1.3L23 11l-1.3.7L21 13l-.7-1.3L19 11l1.3-.7z'/%3E%3C/svg%3E") center/contain no-repeat}
+aside{position:sticky;top:16px}
+.det{background:var(--panel);border-radius:16px;padding:6px 18px 14px}
+.det table{width:100%;border-collapse:collapse;font-size:15px}
+.det td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.det td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:12px}
+.det tr.sub td{color:var(--soft);font-size:14px;padding-left:12px}
+.det tr.sub td:last-child{padding-left:12px}
+.det tr.tot td{font-weight:700;font-size:17px;border-bottom:2px solid var(--ink)}
+.det tr.h td{text-align:left!important;padding-left:0!important;font-weight:700;padding-top:16px;border-bottom:0;font-size:14px;color:var(--acc)}
+.warn{margin:12px 0 0;padding:0;list-style:none;font-size:14px;color:var(--warn)}
+.warn li{margin-top:6px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{border:0;border-radius:12px;min-height:46px;padding:10px 16px;cursor:pointer;font-weight:600;background:var(--field);border:1px solid var(--line)}
+.btn.main{background:var(--acc);color:var(--bg);border-color:transparent}
+.note{font-size:14px;color:var(--soft);margin:10px 0 0}
+footer{border-top:1px solid var(--line);padding-top:20px;padding-bottom:40px;color:var(--soft);font-size:14px}
+footer p{max-width:85ch;margin:0 0 10px}
+dialog{border:0;border-radius:20px;padding:0;width:min(600px,calc(100vw - 24px));max-height:min(88vh,860px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(5,15,30,.55)}
+.dh{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px 10px;border-bottom:1px solid var(--line);z-index:1}
+.dh h3{margin:0;font-size:20px;line-height:1.2}
+.db{padding:14px 20px 22px;font-size:16px}
+.db p{margin:0 0 10px}
+.db ul{margin:0 0 10px;padding-left:1.2em}
+.db li{margin-bottom:5px}
+.cmp{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.cmp h4{margin:0 0 6px;font-size:17px}
+.cmp .row{padding:8px 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.opt{border:1px solid var(--line);border-radius:14px;padding:12px}
+.opt b{display:block;font-size:15px}
+.opt strong{display:block;font-size:26px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.opt small{color:var(--soft);font-size:13px}
+.opt.best{border:2px solid var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}
+.opt.best strong,.opt.best small{color:var(--good)}
+.ok{color:var(--good);font-weight:600}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{flex:none;display:flex;align-items:center;justify-content:center;white-space:nowrap;width:52px;height:52px;border-radius:13px;background:#111;color:#fff;font-weight:700;font-size:17px;letter-spacing:-.03em;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.logo i{font-style:normal;color:#facc15}
+.logo.xl{width:120px;height:120px;border-radius:27px;font-size:38px;margin:0 auto}
+.hlinks{display:flex;gap:6px;flex-wrap:wrap}
+.hl{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;border-radius:10px;min-height:40px;padding:6px 12px;cursor:pointer;font-size:15px}
+.hl:hover{background:rgba(255,255,255,.16)}
+a.hl{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.hl.mac{background:#facc15;border-color:#facc15;color:#111;font-weight:700}
+.hl.mac:hover{background:#fde047}
+.hl.mac[hidden]{display:none}
+.hl{position:relative}.hl .pt{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#facc15}
+.hl .pt[hidden]{display:none}
+.seg .proj{font-size:11px;opacity:.75;font-weight:500}
+.aban{display:flex;gap:10px;align-items:flex-start;background:rgba(250,204,21,.14);border:1px solid rgba(250,204,21,.35);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:14px;cursor:pointer}
+.aban[hidden]{display:none}.aban b{display:block}
+.badge{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:99px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+.tl{list-style:none;margin:6px 0 0;padding:0}.tl li{position:relative;padding:0 0 12px 26px}
+.tl li:before{content:"";position:absolute;left:4px;top:3px;width:12px;height:12px;border-radius:50%;border:2px solid #9aa9ba;background:#fff}
+.tl li.ok:before{background:#16a34a;border-color:#16a34a}
+.tl li:not(:last-child):after{content:"";position:absolute;left:10px;top:19px;bottom:0;width:2px;background:#d5e0ea}
+.tl li small{display:block;color:var(--soft)}
+.brv{padding:8px 0;border-bottom:1px solid #e6edf4}.brv:last-child{border-bottom:0}.brv small{color:var(--soft)}
+.flinks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px}
+.flinks button{border:0;background:none;padding:0;color:var(--acc);cursor:pointer;font-size:14px;text-decoration:underline}
+#wel{width:min(560px,calc(100vw - 24px))}
+.wp{padding:26px 26px 10px;min-height:470px;display:flex;flex-direction:column;justify-content:center}
+.wp[hidden]{display:none}
+.wp h3{font-size:30px;line-height:1.15;margin:0 0 12px;letter-spacing:-.02em}
+.wp.c{text-align:center}
+.wp .lead{font-size:18px;color:var(--soft);margin:0 0 16px}
+.pills{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.pills span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px}
+.step{display:flex;gap:14px;align-items:flex-start;margin:0 0 16px}
+.step>b{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:20px;position:relative}
+.step>b small{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:#facc15;color:#111;font-size:12px;display:grid;place-items:center}
+.step div b{display:block;font-size:17px}
+.step div span{color:var(--soft);font-size:15px}
+.wnav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 26px 22px}
+.dots{display:flex;gap:7px}
+.dots i{width:8px;height:8px;border-radius:99px;background:var(--line);transition:width .25s,background .25s}
+.dots i.on{width:22px;background:var(--ink)}
+.wbig{display:block;width:100%;max-width:340px;margin:8px auto 0}
+.skip{position:absolute;top:12px;right:14px;border:0;background:none;color:var(--soft);cursor:pointer;font-size:15px;padding:6px}
+.lex details{border-bottom:1px solid var(--line);padding:10px 0}
+.lex details:last-child{border-bottom:0}
+.lex summary{cursor:pointer;font-weight:700;list-style-position:outside}
+.lex details p{margin:6px 0 0;color:var(--soft)}
+.card{background:var(--panel);border-radius:16px;padding:12px 16px;margin:0 0 14px}
+.card h4{margin:0 0 8px;font-size:17px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border-bottom:0}.kv b{text-align:right}
+.ab{text-align:center;margin:6px 0 16px}
+.ab h4{font-size:26px;margin:12px 0 2px}
+.ab p{margin:0;color:var(--soft)}
+@media(max-width:600px){.wp{min-height:440px;padding:22px 20px 8px}.wp h3{font-size:26px}.logo{width:44px;height:44px;font-size:14px;border-radius:11px}}
+@media(max-width:900px){main.wrap{grid-template-columns:minmax(0,1fr)}aside{position:static}.res{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{height:50px}.tr u{display:none}dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:20px 20px 0 0;max-height:90vh}.money input{width:7.5em}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.top,.mini,form,.acts,.q,.choose,dialog,.toast{display:none!important}main.wrap{display:block}aside{position:static}.det{background:none}body{background:#fff;color:#000}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="head">
+      <div class="brand"><span class="logo" aria-hidden="true">2<i>€</i>42</span><h1>Simulateur d'impôt sur le revenu</h1></div>
+      <div class="hlinks"><a class="hl mac" id="macDl" href="2042-1.0.dmg" download hidden>⬇ Télécharger pour Mac</a><button type="button" class="hl" id="actuBtn" data-open="actu">📰 Actu fiscale<i class="pt" id="actuDot" hidden></i></button><button type="button" class="hl" data-open="memo">Comment ça marche&nbsp;?</button><button type="button" class="hl" data-open="about">À propos</button></div>
+      <div class="seg" role="group" aria-label="Année des revenus">
+        <button type="button" id="y2026" aria-pressed="false">Revenus 2026 <small class="proj">projet</small></button>
+        <button type="button" id="y2025" aria-pressed="true">Revenus 2025</button>
+        <button type="button" id="y2024" aria-pressed="false">Revenus 2024</button>
+      </div>
+    </div>
+    <div class="res" id="resTop">
+      <div class="big"><small id="bigLab">Impôt sur le revenu estimé</small><strong id="bigVal">0 €</strong><span id="bigSub">Revenus 2025, déclaration 2026</span></div>
+      <div class="figs">
+        <div><small>Parts fiscales</small><b id="fParts">1</b></div>
+        <div><small>Taux marginal</small><b id="fTmi">0 %</b></div>
+        <div><small>Taux moyen</small><b id="fTm">0 %</b></div>
+        <div><small>Soit par mois</small><b id="fMois">0 €</b></div>
+        <div><small>Avec prélèvements sociaux</small><b id="fTot">0 €</b></div>
+        <div id="fSoldeBox"><small id="fSoldeLab">Reste à payer</small><b id="fSolde">0 €</b></div>
+      </div>
+    </div>
+    <div class="strip" aria-label="Barème progressif">
+      <div class="mark"><b id="mark" style="left:0">Vous : 0 € par part</b></div>
+      <div class="bar" id="bar"></div>
+      <div class="axis" id="axis"></div>
+      <p id="stripTxt">Chaque tranche de votre revenu n'est taxée qu'à son propre taux.</p>
+    </div>
+    <div class="aban" id="actuBan" hidden></div>
+    <p class="disc">Simulation à titre indicatif uniquement. Elle ne constitue ni un avis d'imposition, ni un conseil fiscal ; seul le calcul de l'administration fiscale fait foi.</p>
+  </div>
+</header>
+<div class="mini" id="mini" aria-hidden="true"><span>Impôt estimé <b id="miniVal">0 €</b></span><a href="#detail">Voir le détail</a></div>
+
+<main class="wrap">
+  <form id="form" autocomplete="off">
+    <p class="intro">Remplissez seulement ce qui vous concerne, laissez vide le reste. Touchez le <b>?</b> à côté d'une ligne pour une explication simple. Vos chiffres restent sur cet appareil : rien n'est envoyé.</p>
+    <div id="fields"></div>
+  </form>
+  <aside id="detail">
+    <h2>Le détail du calcul</h2>
+    <div class="det">
+      <table id="detTab"></table>
+      <ul class="warn" id="warn"></ul>
+      <div class="acts">
+        <button type="button" class="btn main" id="pdf">Télécharger en PDF</button>
+        <button type="button" class="btn" id="copy">Copier le résumé</button>
+        <button type="button" class="btn" id="reset">Tout effacer</button>
+      </div>
+      <p class="note" id="pdfNote" hidden></p>
+    </div>
+  </aside>
+</main>
+
+<footer class="wrap">
+  <div class="flinks"><button type="button" data-open="mac">Télécharger l'app pour Mac</button><button type="button" data-open="memo">Comment ça marche</button><button type="button" data-open="about">À propos</button><button type="button" id="replay">Revoir la présentation</button></div>
+  <p><b>À titre indicatif.</b> Cette simulation repose sur les informations saisies et sur une modélisation simplifiée de la législation fiscale française ; elle peut différer du montant réellement dû. Elle ne constitue ni un avis d'imposition, ni une déclaration de revenus, ni un conseil fiscal, juridique ou financier, et n'engage pas la responsabilité de son auteur. Seul le calcul de l'administration fiscale (DGFiP) fait foi : pour une estimation officielle, utilisez le simulateur d'impots.gouv.fr ou consultez un professionnel.</p>
+  <p>Simplifications : arriérés de salaires (calculés comme des revenus exceptionnels), assurance-vie au-delà de 150 000 € de versements, conventions fiscales des non-résidents, plafonnement de l'IFI.</p>
+  <p>Pour l'avoir comme une app sur iPhone : dans Safari, touchez Partager puis « Sur l'écran d'accueil ».</p>
+  <p>© 2026 Alexandre GABRIEL. 2042, simulateur indépendant, sans lien avec la DGFiP ni impots.gouv.fr.</p>
+</footer>
+
+<dialog id="dlg" aria-labelledby="dlgT">
+  <div class="dh"><h3 id="dlgT"></h3><button type="button" class="btn" id="dlgX">OK</button></div>
+  <div class="db" id="dlgB"></div>
+</dialog>
+
+<dialog id="wel" aria-label="Présentation de 2042">
+  <button type="button" class="skip" id="wSkip">Passer</button>
+  <section class="wp c" data-p="0">
+    <span class="logo xl" aria-hidden="true">2<i>€</i>42</span>
+    <h3 style="margin-top:22px">Bienvenue dans 2042</h3>
+    <p class="lead">Votre impôt sur le revenu, enfin clair.<br>En deux minutes, sans être expert.</p>
+    <div class="pills"><span>Gratuit</span><span>Sans inscription</span><span>Privé</span></div>
+  </section>
+  <section class="wp" data-p="1" hidden>
+    <h3>Comment ça marche&nbsp;?</h3>
+    <div class="step"><b style="background:#0b63c5">✎<small>1</small></b><div><b>Saisissez votre situation</b><span>Célibataire, en couple, enfants, salaires… comme sur la déclaration. Seules les lignes qui vous concernent comptent.</span></div></div>
+<div class="step"><b style="background:#16a34a">€<small>2</small></b><div><b>Lisez votre impôt</b><span>Il se calcule en direct, en haut de la page, avec le détail : parts, tranches, réductions.</span></div></div>
+<div class="step"><b style="background:#ea7c0c">?<small>3</small></b><div><b>Un doute ? Touchez le «&nbsp;?&nbsp;»</b><span>Chaque case a son explication simple. Certaines proposent aussi un comparateur pour choisir la meilleure option.</span></div></div>
+  </section>
+  <section class="wp" data-p="2" hidden>
+    <h3>Pas besoin d'être expert</h3>
+    <div class="step"><b style="background:#7c3aed">📄</b><div><b>Gardez sous la main</b><span>Votre dernier avis d'imposition, ou votre fiche de paie de décembre : le «&nbsp;net imposable&nbsp;» de l'année y est indiqué.</span></div></div>
+    <div class="step"><b style="background:#db2777">💬</b><div><b>Un mot inconnu&nbsp;?</b><span>Le mémento «&nbsp;Comment ça marche&nbsp;» explique TMI, parts, décote… Il est en haut de la page.</span></div></div>
+    <div class="step"><b style="background:#64748b">↺</b><div><b>Rien n'est définitif</b><span>Testez, changez, recommencez : ce n'est pas votre vraie déclaration.</span></div></div>
+  </section>
+  <section class="wp c" data-p="3" hidden>
+    <div style="font-size:54px;line-height:1">🔒</div>
+    <h3 style="margin-top:12px">Vos chiffres restent chez vous</h3>
+    <p class="lead">Pas de compte, pas de publicité. Le calcul se fait dans votre navigateur : rien n'est envoyé.</p>
+    <button type="button" class="btn main wbig" id="wGo">Commencer ma simulation</button>
+    <button type="button" class="btn wbig" id="wEx">Voir un exemple d'abord</button>
+    <p class="note">Exemple : un couple marié avec 2&nbsp;enfants, 32&nbsp;000&nbsp;€ et 26&nbsp;000&nbsp;€ de salaires.</p>
+  </section>
+  <div class="wnav">
+    <button type="button" class="btn" id="wBack" style="visibility:hidden">Retour</button>
+    <div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+    <button type="button" class="btn main" id="wNext">Suivant</button>
+  </div>
+</dialog>
+
+<dialog id="memo" aria-labelledby="memoT">
+  <div class="dh"><h3 id="memoT">Comment ça marche</h3><button type="button" class="btn" data-close>OK</button></div>
+  <div class="db">
+    <p style="color:var(--soft)">Tout ce qu'il faut savoir pour utiliser 2042, sans jargon.</p>
+    <div class="card"><h4>En 3 étapes</h4><div class="step"><b style="background:#0b63c5">✎<small>1</small></b><div><b>Saisissez votre situation</b><span>Célibataire, en couple, enfants, salaires… comme sur la déclaration. Seules les lignes qui vous concernent comptent.</span></div></div>
+<div class="step"><b style="background:#16a34a">€<small>2</small></b><div><b>Lisez votre impôt</b><span>Il se calcule en direct, en haut de la page, avec le détail : parts, tranches, réductions.</span></div></div>
+<div class="step"><b style="background:#ea7c0c">?<small>3</small></b><div><b>Un doute ? Touchez le «&nbsp;?&nbsp;»</b><span>Chaque case a son explication simple. Certaines proposent aussi un comparateur pour choisir la meilleure option.</span></div></div></div>
+    <div class="card"><h4>À avoir sous la main</h4><ul>
+      <li>Votre dernier avis d'imposition (sur impots.gouv.fr)</li>
+      <li>Votre fiche de paie de décembre : le cumul «&nbsp;net imposable&nbsp;» de l'année</li>
+      <li>Vos relevés de pension ou d'allocations chômage</li>
+      <li>Les attestations : dons, garde d'enfant, emploi à domicile</li></ul></div>
+    <div class="card lex"><h4>Les mots à connaître</h4>
+      <details><summary>Revenu net imposable</summary><p>Ce sur quoi l'impôt est calculé : vos salaires après la déduction automatique de 10&nbsp;% pour frais professionnels (ou vos frais réels), plus vos autres revenus, moins certaines charges comme une pension alimentaire versée.</p></details>
+      <details><summary>Parts (quotient familial)</summary><p>1 part par adulte, ½ part pour chacun des deux premiers enfants, 1 part à partir du troisième. Le revenu est divisé par le nombre de parts avant d'appliquer le barème : plus il y a de parts, moins on paie.</p></details>
+      <details><summary>Tranches du barème</summary><p>0&nbsp;%, 11&nbsp;%, 30&nbsp;%, 41&nbsp;% et 45&nbsp;%. Chaque taux ne s'applique qu'à la partie du revenu comprise dans sa tranche, pas à tout le revenu.</p></details>
+      <details><summary>TMI (taux marginal)</summary><p>Le taux de la tranche la plus haute que vous atteignez. Il indique ce que coûtent 100&nbsp;€ de revenu en plus, ou ce que rapportent 100&nbsp;€ de charge déductible.</p></details>
+      <details><summary>Taux moyen</summary><p>Votre impôt divisé par votre revenu. Il est toujours bien plus bas que la TMI : c'est lui qui dit ce que vous payez vraiment.</p></details>
+      <details><summary>Décote</summary><p>Une réduction automatique pour les impôts modestes. Elle peut faire tomber un petit impôt à zéro.</p></details>
+      <details><summary>Réduction ou crédit d'impôt</summary><p>Une réduction (dons, frais de scolarité…) baisse votre impôt jusqu'à zéro, pas plus. Un crédit (emploi à domicile, garde d'enfant…) vous est remboursé même si vous ne payez pas d'impôt.</p></details>
+      <details><summary>Prélèvement à la source</summary><p>L'impôt est payé chaque mois sur votre salaire ou votre pension. En septembre, l'administration compare avec l'impôt réel : vous payez le complément ou êtes remboursé.</p></details>
+      <details><summary>Case T, case L</summary><p>Des cases de la déclaration qui donnent une demi-part en plus : T si vous élevez seul(e) vos enfants, L si vous avez élevé seul(e) un enfant pendant au moins 5 ans.</p></details>
+    </div>
+    <div class="card"><h4>Vrai ou faux&nbsp;?</h4>
+      <p><b>«&nbsp;Si je passe dans la tranche du dessus, je vais gagner moins.&nbsp;»</b><br><span style="color:var(--soft)">Faux. Seule la partie du revenu au-dessus du seuil est taxée au nouveau taux. Une augmentation fait toujours gagner plus.</span></p>
+      <p><b>«&nbsp;Je ne suis pas imposable, donc je ne déclare rien.&nbsp;»</b><br><span style="color:var(--soft)">Faux. Il faut déclarer quand même : l'avis de non-imposition sert pour les aides, le logement social, la cantine…</span></p>
+      <p style="margin:0"><b>«&nbsp;Le prélèvement à la source, c'est le montant définitif.&nbsp;»</b><br><span style="color:var(--soft)">Pas toujours. C'est une avance : la régularisation de septembre ajuste le total.</span></p>
+    </div>
+    <button type="button" class="btn" id="replay2">Revoir la présentation</button>
+  </div>
+</dialog>
+
+<dialog id="ifi" aria-labelledby="ifiT">
+  <div class="dh"><h3 id="ifiT">Impôt sur la fortune immobilière</h3><button type="button" class="btn" data-close>OK</button></div>
+  <div class="db">
+    <p>L'IFI concerne les foyers dont le <b>patrimoine immobilier net</b> dépasse <b>1,3 million d'euros</b> au 1er janvier. Il se déclare en même temps que l'impôt sur le revenu.</p>
+    <div class="card">
+      <div class="row"><label class="lab" for="ifiB"><span>Valeur totale de vos biens immobiliers</span><small>Résidence principale comprise, SCPI, parts de SCI…</small></label><div class="money"><input id="ifiB" inputmode="decimal" placeholder="0"><span>€</span></div></div>
+      <div class="row"><label class="lab" for="ifiR"><span>dont résidence principale</span><small>Abattement de 30 %</small></label><div class="money"><input id="ifiR" inputmode="decimal" placeholder="0"><span>€</span></div></div>
+      <div class="row"><label class="lab" for="ifiD"><span>Dettes liées à ces biens</span><small>Capital restant dû des emprunts, taxe foncière…</small></label><div class="money"><input id="ifiD" inputmode="decimal" placeholder="0"><span>€</span></div></div>
+    </div>
+    <div class="card" id="ifiOut"></div>
+    <p class="note">Barème : 0,5 % de 800 000 € à 1,3 M€, 0,7 % jusqu'à 2,57 M€, 1 % jusqu'à 5 M€, 1,25 % jusqu'à 10 M€, 1,5 % au-delà. Une fois le seuil de 1,3 M€ franchi, le barème s'applique dès 800 000 €. Non pris en compte : plafonnement (IFI + impôt sur le revenu limités à 75 % des revenus), réduction pour dons, exonérations de biens professionnels, bois et forêts.</p>
+  </div>
+</dialog>
+<dialog id="actu" aria-labelledby="actuT">
+  <div class="dh"><h3 id="actuT">Actualité fiscale</h3><button type="button" class="btn" data-close>OK</button></div>
+  <div class="db" id="actuBody"></div>
+</dialog>
+
+<dialog id="about" aria-labelledby="aboutT">
+  <div class="dh"><h3 id="aboutT">À propos</h3><button type="button" class="btn" data-close>OK</button></div>
+  <div class="db">
+    <div class="ab"><span class="logo xl" aria-hidden="true">2<i>€</i>42</span><h4>2042</h4><p>Simulateur d'impôt sur le revenu français · version web</p></div>
+    <div class="card">
+      <div class="kv"><span>Conception et développement</span><b>Alexandre GABRIEL</b></div>
+      <div class="kv"><span>Barèmes</span><b>Revenus 2026 (projet), 2025 et 2024</b></div>
+      <div class="kv"><span>Fonctionne</span><b>Dans le navigateur, sans inscription</b></div>
+    </div>
+    <div class="card"><h4>Vos données</h4><p style="margin:0">Aucune donnée n'est collectée. Le calcul se fait dans votre navigateur et votre saisie reste sur cet appareil : pas de compte, pas de publicité, pas de suivi.</p></div>
+    <div class="card"><h4>Avertissement</h4><p><b>Site indépendant, sans lien avec l'administration fiscale (DGFiP) ni avec impots.gouv.fr.</b></p><p style="margin:0;color:var(--soft);font-size:14px">Simulation fournie à titre purement indicatif ; elle peut différer du montant réellement dû. Seul le calcul de l'administration fiscale fait foi.</p></div>
+    <div class="card"><h4>Sources</h4><ul style="margin:0">
+      <li>Lois de finances pour 2026 (revenus 2025) et pour 2025 (revenus 2024)</li>
+      <li>Formulaires 2042, 2042-C-PRO et 2044</li>
+      <li>Simulateur officiel : <a href="https://www.impots.gouv.fr" target="_blank" rel="noopener" style="color:var(--acc)">impots.gouv.fr</a></li></ul></div>
+    <div class="card"><h4>Application pour Mac</h4><p style="margin:0 0 10px">2042 existe aussi en application Mac, avec en plus les outils : guide case par case, chasseur d'économies, optimiseur PER…</p><button type="button" class="btn" data-open="mac">Télécharger pour Mac</button></div>
+    <button type="button" class="btn main" id="share">Partager le simulateur</button>
+    <p class="note">© 2026 Alexandre GABRIEL. Tous droits réservés. Fait en France 🇫🇷.</p>
+  </div>
+</dialog>
+
+<dialog id="mac" aria-labelledby="macT">
+  <div class="dh"><h3 id="macT">2042 pour Mac</h3><button type="button" class="btn" data-close>OK</button></div>
+  <div class="db">
+    <div class="ab"><span class="logo xl" aria-hidden="true">2<i>€</i>42</span><p style="margin-top:12px">Version 1.0 · 1,9&nbsp;Mo · gratuite</p></div>
+    <p>Le simulateur, plus les outils : guide case par case, chasseur d'économies, optimiseur PER, régularisation de septembre, historique… Tout reste sur votre Mac.</p>
+    <a class="btn main" href="2042-1.0.dmg" download style="display:block;text-align:center;text-decoration:none;line-height:26px">⬇ Télécharger 2042 pour Mac</a>
+    <div class="card" style="margin-top:14px"><h4>Installation</h4><ol style="margin:0;padding-left:1.2em">
+      <li>Ouvrez le fichier téléchargé « 2042-1.0.dmg ».</li>
+      <li>Glissez l'icône <b>2042</b> sur le dossier <b>Applications</b>.</li>
+      <li>Ouvrez 2042 depuis le dossier Applications.</li></ol></div>
+    <div class="card"><h4>La première fois</h4><p style="margin:0 0 6px">macOS peut afficher «&nbsp;Apple n'a pas pu vérifier…&nbsp;» : c'est normal, l'app n'est pas distribuée par l'App Store.</p>
+      <p style="margin:0">Cliquez sur <b>Terminé</b>, puis ouvrez <b>Réglages Système &gt; Confidentialité et sécurité</b> et, tout en bas, cliquez sur <b>Ouvrir quand même</b>. Ensuite, l'app s'ouvre normalement.</p></div>
+    <p class="note">Nécessite macOS 14 (Sonoma) ou plus récent, Mac Apple (M1, M2…) ou Intel. Pas encore disponible sur iPhone : utilisez cette page, et ajoutez-la à l'écran d'accueil.</p>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ================= Moteur de calcul (port de TaxEngine.swift) ================= */
+const PARAMS = {
+  2026:{label:"Revenus 2026, déclaration 2027 (projet de loi)",b:[11844,30200,86353,185737],qfHalf:1845,qfPI:4352,qfL:1102,decS:915,decC:1513,decR:.4525,salMin:520,salMax:14861,pensMin:464,pensMax:4532,perMin:4710,perMax:37680,psP:.186,aAge:2881,aAgeS1:18042,aAgeS2:29028,aRatt:6999,cdhr:true,compInv:1839,compVeuf:2053,seuilNR:30200,mCR:.5,mCM:77700,mNR:.3,mNM:15000},
+  2025:{label:"Revenus 2025, déclaration 2026",b:[11600,29579,84577,181917],qfHalf:1807,qfPI:4262,qfL:1079,decS:897,decC:1483,decR:.4525,salMin:509,salMax:14555,pensMin:454,pensMax:4439,perMin:4637,perMax:37094,psP:.186,aAge:2822,aAgeS1:17670,aAgeS2:28430,aRatt:6855,cdhr:true,compInv:1801,compVeuf:2011,seuilNR:29579,mCR:.5,mCM:77700,mNR:.3,mNM:15000},
+  2024:{label:"Revenus 2024, déclaration 2025",b:[11497,29315,83823,180294],qfHalf:1791,qfPI:4224,qfL:1069,decS:889,decC:1470,decR:.4525,salMin:504,salMax:14426,pensMin:450,pensMax:4399,perMin:4399,perMax:35194,psP:.172,aAge:2796,aAgeS1:17510,aAgeS2:28170,aRatt:6794,cdhr:false,compInv:1785,compVeuf:1993,seuilNR:29315,mCR:.71,mCM:188700,mNR:.5,mNM:77700}
+};
+const RATES=[0,.11,.30,.41,.45];
+const rnd=x=>Math.sign(x)*Math.round(Math.abs(x));
+const brk=p=>{const bd=[0,...p.b,Infinity];return RATES.map((r,k)=>({lower:bd[k],upper:bd[k+1],rate:r}))};
+const DEFAULT={year:2025,situation:"celibataire",enfants:0,enfantsAlternes:0,enfantsInvalides:0,parentIsole:false,caseL:false,invalide1:false,invalide2:false,combattant1:false,combattant2:false,senior1:false,senior2:false,rattachesMaries:0,deficitsFonciersAnterieurs:0,avanceRecue:0,acompteCDHR:0,salaires1:0,salaires2:0,fraisReels1:false,fraisReels2:false,montantFrais1:0,montantFrais2:0,pensions1:0,pensions2:0,microBICVente:0,microBICServices:0,microBNC:0,regimeFoncier:"micro",loyersBruts:0,foncierReelNet:0,dividendes:0,interets:0,plusValues:0,optionBareme:false,pensionAlimentaire:0,per1:0,per2:0,dons:0,donsAide:0,ehpad:0,scolCollege:0,scolLycee:0,scolSup:0,scolCollegeAlt:0,scolLyceeAlt:0,scolSupAlt:0,emploiDomicile:0,gardeEnfants:0,enfantsMoins6:0,dejaPreleve:0,dejaPreleve2:0,acomptesPAS:0,acomptesPS:0,meubleClasse:0,meubleNonClasse:0,meubleLongue:0,moinsValues:0,pvAbatt50:0,pvAbatt65:0,avMoins8:0,avPlus8:0,acomptesCapitaux:0,revExceptionnels:0,perReport1:0,perReport2:0,csgDeductible:0,rfrN1:0,rfrN2:0,nonResident:false,revenusMondiaux:0};
+const totalPreleve=i=>i.dejaPreleve+(i.situation==="couple"?(i.dejaPreleve2||0):0)+(i.acomptesPAS||0)+(i.acomptesPS||0);
+const paiementsDeja=i=>{const o=[],c=i.situation==="couple";if(i.acomptesCapitaux>0)o.push(["Prélèvement déjà payé sur placements (2CK)",i.acomptesCapitaux]);
+  if(c&&i.dejaPreleve2>0){if(i.dejaPreleve>0)o.push(["Prélevé à la source, déclarant 1 (8HV)",i.dejaPreleve]);o.push(["Prélevé à la source, déclarant 2 (8IV)",i.dejaPreleve2])}else if(i.dejaPreleve>0)o.push(["Déjà prélevé à la source (8HV)",i.dejaPreleve]);
+  if(i.acomptesPAS>0)o.push(["Acomptes d'impôt prélevés sur le compte (8HW)",i.acomptesPAS]);if(i.acomptesPS>0)o.push(["Acomptes de prélèvements sociaux (8HX)",i.acomptesPS]);return o};
+
+function bareme(rev,parts,p){if(parts<=0||rev<=0)return 0;const q=rev/parts;let t=0;for(const b of brk(p))if(q>b.lower)t+=(Math.min(q,b.upper)-b.lower)*b.rate;return t*parts}
+function microAbatt(x,rate){return x>0?Math.min(x,Math.max(x*rate,305)):0}
+
+function compute(i){
+  const p=PARAMS[i.year]||PARAMS[2025];const r={warnings:[]};const couple=i.situation==="couple";
+  const abattSal=s=>s>0?Math.min(s,Math.max(p.salMin,Math.min(s*.1,p.salMax))):0;
+  r.abattSal1=i.fraisReels1?Math.min(i.montantFrais1,i.salaires1):abattSal(i.salaires1);
+  r.salNet1=Math.max(0,i.salaires1-r.abattSal1);
+  const sal2=couple?i.salaires2:0;
+  r.abattSal2=couple?(i.fraisReels2?Math.min(i.montantFrais2,sal2):abattSal(sal2)):0;
+  r.salNet2=Math.max(0,sal2-r.abattSal2);
+  const pens2=couple?i.pensions2:0;
+  const abattPens=x=>x>0?Math.min(x,Math.max(p.pensMin,x*.1)):0;
+  r.abattPensions=Math.min(abattPens(i.pensions1)+abattPens(pens2),p.pensMax);
+  r.pensionsNet=Math.max(0,i.pensions1+pens2-r.abattPensions);
+  r.microNet=(i.microBICVente-microAbatt(i.microBICVente,.71))+(i.microBICServices-microAbatt(i.microBICServices,.5))+(i.microBNC-microAbatt(i.microBNC,.34))+(i.meubleClasse-microAbatt(i.meubleClasse,p.mCR))+(i.meubleNonClasse-microAbatt(i.meubleNonClasse,p.mNR))+(i.meubleLongue-microAbatt(i.meubleLongue,.5));
+  if(i.meubleNonClasse>p.mNM)r.warnings.push("Meublé de tourisme non classé : au-delà de "+euro(p.mNM)+" de loyers, le régime micro n'est plus possible (régime réel obligatoire).");
+  if(i.meubleLongue>77700)r.warnings.push("Location meublée : au-delà de 77 700 € de loyers, le régime micro n'est plus possible (régime réel obligatoire).");
+  if(i.meubleClasse>p.mCM)r.warnings.push("Meublé de tourisme classé : au-delà de "+euro(p.mCM)+" de loyers, le régime micro n'est plus possible (régime réel obligatoire).");
+  if(i.regimeFoncier==="micro"){r.foncierNet=i.loyersBruts*.7;if(i.loyersBruts>15000)r.warnings.push("Loyers supérieurs à 15 000 € : le micro-foncier n'est pas possible, passez au régime réel.")}
+  else if(i.foncierReelNet>=0)r.foncierNet=i.foncierReelNet;
+  else{r.foncierNet=Math.max(i.foncierReelNet,-10700);if(i.foncierReelNet<-10700)r.warnings.push("Déficit foncier plafonné à 10 700 € sur le revenu global ; le reste est reportable sur les revenus fonciers des 10 années suivantes.")}
+  r.deficitsImputes=0;if(r.foncierNet>0&&i.deficitsFonciersAnterieurs>0){r.deficitsImputes=Math.min(r.foncierNet,i.deficitsFonciersAnterieurs);r.foncierNet-=r.deficitsImputes}
+  r.pvNettes=Math.max(0,i.plusValues-i.moinsValues);
+  const capital=i.dividendes+i.interets+r.pvNettes;
+  const avNet8=Math.max(0,i.avPlus8-(couple?9200:4600));r.avImpot=0;r.rcmBareme=0;
+  if(i.optionBareme){const ratio=i.plusValues>0?r.pvNettes/i.plusValues:0;const ab=(Math.min(i.pvAbatt50,i.plusValues)*.5+Math.min(i.pvAbatt65,i.plusValues)*.65)*ratio;
+    r.rcmBareme=i.dividendes*.6+i.interets+Math.max(0,r.pvNettes-ab)+i.avMoins8+avNet8}
+  else r.avImpot=rnd(i.avMoins8*.128+avNet8*.075);
+  if(i.avPlus8>0)r.warnings.push("Assurance-vie de plus de 8 ans : calcul fait au taux de 7,5 %, valable si vos versements ne dépassent pas 150 000 € (au-delà, 12,8 % sur la part correspondante). Les prélèvements sociaux sont déjà retenus par l'assureur.");
+  r.revenuBrutGlobal=Math.max(0,r.salNet1+r.salNet2+r.pensionsNet+r.microNet+r.foncierNet+r.rcmBareme);
+  const plafPER=s=>Math.max(p.perMin,Math.min(s*.1,p.perMax));
+  const per1=Math.min(i.per1,plafPER(r.salNet1+r.microNet)+i.perReport1),per2=couple?Math.min(i.per2,plafPER(r.salNet2)+i.perReport2):0;
+  r.perDeduit=per1+per2;
+  if(i.per1+(couple?i.per2:0)>r.perDeduit+.5)r.warnings.push("Versements PER en partie déduits : plafond atteint. Indiquez les plafonds non utilisés des années passées (sur votre avis d'imposition) s'il vous en reste.");
+  r.csgDeductibleRCM=i.optionBareme?rnd((i.dividendes+i.interets)*.068):0; // CSG déductible des placements au barème (2BH)
+  r.chargesDeductibles=i.pensionAlimentaire+r.perDeduit+i.csgDeductible+r.csgDeductibleRCM;
+  const rng=Math.max(0,r.revenuBrutGlobal-r.chargesDeductibles),nbAge=((i.senior1||i.invalide1)?1:0)+(couple&&(i.senior2||i.invalide2)?1:0);
+  const uAge=rng<=p.aAgeS1?p.aAge:rng<=p.aAgeS2?Math.floor(p.aAge/2):0;r.abattementAge=Math.min(rng,nbAge*uAge);
+  r.abattementRattaches=Math.min(rng-r.abattementAge,i.rattachesMaries*p.aRatt);
+  r.rni=Math.floor(rng-r.abattementAge-r.abattementRattaches);
+  r.revenusDeclares=i.salaires1+sal2+i.pensions1+pens2+i.microBICVente+i.microBICServices+i.microBNC+i.meubleClasse+i.meubleNonClasse+i.meubleLongue+(i.regimeFoncier==="micro"?i.loyersBruts:Math.max(0,i.foncierReelNet))+capital+i.avMoins8+i.avPlus8+i.revExceptionnels;
+  const hasKids=i.enfants+i.enfantsAlternes>0;
+  let base=couple?2:1,ref=base,kid=0;
+  for(let n=0;n<i.enfants;n++)kid+=n<2?.5:1;
+  for(let n=0;n<i.enfantsAlternes;n++)kid+=(i.enfants+n<2?.5:1)/2;
+  kid+=.5*Math.min(i.enfantsInvalides,i.enfants);
+  let cap=kid*2*p.qfHalf;let compMax=p.compInv*Math.min(i.enfantsInvalides,i.enfants);
+  if(i.situation==="veuf"&&hasKids){kid+=1;cap+=2*p.qfHalf;compMax+=p.compVeuf}
+  else if(!couple&&i.parentIsole&&hasKids){const first=i.enfants>0?.5:.25;kid+=first;cap=cap-first*2*p.qfHalf+(i.enfants>0?p.qfPI:p.qfPI/2)}
+  const inv1=i.invalide1||i.combattant1,inv2=couple&&(i.invalide2||i.combattant2);
+  let extra=(inv1?.5:0)+(inv2?.5:0);
+  if(!couple&&i.caseL&&!hasKids&&!inv1){extra+=.5;cap+=p.qfL}else{cap+=((inv1?.5:0)+(inv2?.5:0))*2*p.qfHalf;compMax+=((inv1?1:0)+(inv2?1:0))*p.compInv}
+  r.parts=base+kid+extra;r.partsRef=ref;r.plafondQF=cap;r.quotient=r.rni/r.parts;
+  r.impotSansPlafond=bareme(r.rni,r.parts,p);r.impotRef=bareme(r.rni,r.partsRef,p);
+  const imp=v=>{const sans=bareme(v,r.parts,p),aref=bareme(v,r.partsRef,p);if(!(r.parts>r.partsRef&&aref-cap>sans))return[sans,false,0];const pl=aref-cap,c=Math.min(pl-sans,compMax);return[pl-c,true,c]};
+  const ord=imp(r.rni);let brut=ord[0];r.plafonnement=ord[1];r.complement=rnd(ord[2]);r.suppQuotient=0;
+  if(i.revExceptionnels>0){r.suppQuotient=rnd(4*Math.max(0,imp(r.rni+i.revExceptionnels/4)[0]-ord[0]));brut+=r.suppQuotient}
+  r.impotBrut=rnd(brut);
+  const eff=r.plafonnement?r.partsRef:r.parts,q=r.rni/eff;r.effParts=eff;r.q=q;
+  r.tmi=0;for(const b of brk(p))if(q>b.lower)r.tmi=b.rate;
+  r.brackets=brk(p).map(b=>{const pb=Math.max(0,Math.min(q,b.upper)-b.lower);return{...b,base:pb*eff,tax:pb*eff*b.rate}});
+  const db=couple?p.decC:p.decS;
+  r.decote=rnd(Math.min(r.impotBrut,Math.max(0,db-p.decR*r.impotBrut)));
+  r.impotApresDecote=r.impotBrut-r.decote;r.tauxMin=false;
+  if(i.nonResident){const b=r.rni+i.revExceptionnels;let mn=.2*Math.min(b,p.seuilNR)+.3*Math.max(0,b-p.seuilNR);
+    if(i.revenusMondiaux>b)mn=Math.min(mn,bareme(i.revenusMondiaux,r.parts,p)/i.revenusMondiaux*b);
+    if(rnd(mn)>r.impotApresDecote){r.impotApresDecote=rnd(mn);r.tauxMin=true}}
+  const red=[];const col=Math.min(i.donsAide,1000),rep=Math.max(0,i.donsAide-1000);
+  if(col>0)red.push(["Dons aide aux personnes (75 %)",col*.75]);
+  const d66=Math.min(i.dons+rep,.2*r.rni);
+  if(d66>0)red.push(["Dons d'intérêt général (66 %)",d66*.66]);
+  if(i.dons+rep>d66+.5)r.warnings.push("Dons supérieurs à 20 % du revenu imposable : l'excédent est reportable sur 5 ans.");
+  const scol=i.scolCollege*61+i.scolLycee*153+i.scolSup*183+(i.scolCollegeAlt||0)*30.5+(i.scolLyceeAlt||0)*76.5+(i.scolSupAlt||0)*91.5;if(scol>0)red.push(["Frais de scolarité",scol]);
+  if(i.ehpad>0)red.push(["Dépendance / EHPAD (25 %)",Math.min(i.ehpad,10000)*.25]);
+  if(i.nonResident&&red.length){red.length=0;r.warnings.push("Non-résident : les réductions et crédits d'impôt ne s'appliquent en principe pas (sauf si vous tirez l'essentiel de vos revenus de France, cas « Schumacker »).")}
+  r.detailReductions=red;r.reductions=Math.round(red.reduce((a,x)=>a+x[1],0)+1e-6);r.reductionsImputees=Math.min(r.reductions,r.impotApresDecote);
+  r.pfu=i.optionBareme?0:rnd(capital*.128)+r.avImpot;
+  r.rfr=r.rni+i.revExceptionnels+r.perDeduit+(i.optionBareme?i.dividendes*.4+Math.max(0,i.avPlus8-avNet8):capital+i.avMoins8+i.avPlus8);
+  const s1=couple?5e5:2.5e5,s2=couple?1e6:5e5;
+  const ch=x=>.03*Math.min(Math.max(0,x-s1),s2-s1)+.04*Math.max(0,x-s2);
+  r.cehr=rnd(ch(r.rfr));r.cehrLissee=false;
+  if(r.cehr>0&&i.rfrN1>0&&i.rfrN2>0&&i.rfrN1<=s1&&i.rfrN2<=s1){const m=(i.rfrN1+i.rfrN2)/2;
+    if(r.rfr>=1.5*m){const l=rnd(2*ch(m+(r.rfr-m)/2));if(l<r.cehr){r.cehr=l;r.cehrLissee=true;r.warnings.push("Contribution sur les hauts revenus lissée (revenu exceptionnel par rapport aux deux années précédentes). Ce lissage se demande par réclamation auprès de votre centre des impôts.")}}}
+  const cred=[];
+  if(i.emploiDomicile>0){const m=i.enfants+i.enfantsAlternes/2;cred.push(["Emploi à domicile (50 %)",Math.min(i.emploiDomicile,Math.min(12000+1500*m,15000))*.5])}
+  if(i.gardeEnfants>0&&i.enfantsMoins6>0)cred.push(["Garde d'enfants de moins de 6 ans (50 %)",Math.min(i.gardeEnfants,3500*i.enfantsMoins6)*.5]);
+  else if(i.gardeEnfants>0)r.warnings.push("Frais de garde saisis sans enfant de moins de 6 ans : crédit non appliqué.");
+  if(i.nonResident)cred.length=0;
+  r.plafonnementNiches=rnd(Math.max(0,cred.reduce((a,x)=>a+x[1],0)-10000));
+  if(r.plafonnementNiches>0)r.warnings.push("Plafonnement global des niches fiscales : vos avantages dépassent 10 000 €, l'excédent de "+euro(r.plafonnementNiches)+" est ajouté à l'impôt.");
+  r.detailCredits=cred;r.credits=rnd(cred.reduce((a,x)=>a+x[1],0));
+  let av=rnd(r.impotApresDecote-r.reductionsImputees+r.pfu+r.cehr+r.plafonnementNiches);r.sousSeuil=false;
+  if(av>0&&av<61){r.sousSeuil=true;av=0}
+  r.impotNet=av-r.credits;
+  r.cdhr=0;if(p.cdhr&&!i.nonResident&&r.rfr>s1){const mini=(r.rfr>=s1*1.32?.2*r.rfr:.825*(r.rfr-s1))-(couple?12500:0)-1500*(i.enfants+i.enfantsAlternes);
+    r.cdhr=rnd(Math.max(0,mini-r.impotNet));r.impotNet+=r.cdhr;
+    if(r.cdhr>0)r.warnings.push("Contribution différentielle sur les hauts revenus : votre imposition est portée au minimum de 20 % de votre revenu fiscal de référence ("+euro(r.cdhr)+" de complément). Un acompte a dû être versé en décembre.")}
+  const meub=Math.max(0,(i.meubleClasse-microAbatt(i.meubleClasse,p.mCR))+(i.meubleNonClasse-microAbatt(i.meubleNonClasse,p.mNR))+(i.meubleLongue-microAbatt(i.meubleLongue,.5)));
+  r.psBanque=rnd((i.dividendes+i.interets)*.172);const bF=Math.max(0,r.foncierNet),bP=r.pvNettes+meub;r.psAvis=rnd(bF*.097+1e-6)+rnd(bP*(p.psP-.075)+1e-6)+rnd((bF+bP)*.075+1e-6);
+  r.prelevementsSociaux=r.psBanque+r.psAvis;
+  r.totalPrelevements=r.impotNet+r.prelevementsSociaux;
+  r.solde=r.impotNet+r.psAvis-totalPreleve(i)-i.acomptesCapitaux+i.avanceRecue-i.acompteCDHR;
+  const bt=r.rni+i.revExceptionnels+(i.optionBareme?0:capital+i.avMoins8+i.avPlus8);r.tauxMoyen=bt>0?Math.max(0,r.impotNet)/bt:0;
+  if(r.plafonnement)r.warnings.push("Plafonnement du quotient familial appliqué : l'avantage lié aux demi-parts est limité à "+euro(r.plafondQF)+(r.complement>0?", avec une réduction complémentaire de "+euro(r.complement)+".":"."));
+  if(r.tauxMin)r.warnings.push("Non-résident : le taux minimum d'imposition (20 % puis 30 %) s'applique. Indiquez vos revenus mondiaux si le « taux moyen » vous est plus favorable.");
+  if(i.nonResident&&r.prelevementsSociaux>0)r.warnings.push("Non-résident affilié à la sécurité sociale d'un pays européen : seul le prélèvement de solidarité de 7,5 % est dû sur les revenus du patrimoine, au lieu de 17,2 %.");
+  return r;
+}
+const totalDu=i=>{const r=compute(i);return r.impotNet+r.prelevementsSociaux};
+
+/* ================= Format ================= */
+const nf0=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}),nf2=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2});
+const sp=s=>s.replace(/[  ]/g," ");
+function euro(x){return sp(nf0.format(Math.round(x)))+" €"}
+function num(x){return sp(nf2.format(x))}
+function pct(x,d=1){return sp(new Intl.NumberFormat("fr-FR",{maximumFractionDigits:d,minimumFractionDigits:d}).format(x*100))+" %"}
+function parse(t){const s=String(t).replace(/[\s  €]/g,"").replace(",",".");const v=parseFloat(s);return isFinite(v)?v:0}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+
+/* ================= ACTU FISCALE ================= */
+const ACTU_INTEGRE={"version":1,"maj":"2026-12-15","loi":{"titre":"Loi de finances pour 2027","statut":"projet","resume":"Le projet relève toutes les tranches du barème de 2,1 % (l'inflation prévue pour 2026). Les taux ne changent pas. Il s'appliquera à vos revenus 2026, déclarés au printemps 2027.","etapes":[{"date":"2026-10-01","titre":"Projet présenté en Conseil des ministres","detail":"Déposé à l'Assemblée nationale.","fait":true},{"date":"","titre":"Première lecture à l'Assemblée nationale","detail":"","fait":true},{"date":"2026-12-09","titre":"Adopté par le Sénat","detail":"188 voix contre 123.","fait":true},{"date":"2026-12-09","titre":"Échec de la commission mixte paritaire","detail":"Députés et sénateurs ne trouvent pas de texte commun.","fait":true},{"date":"2026-12-11","titre":"Nouvelle lecture à l'Assemblée nationale","detail":"Le débat en séance a eu lieu le 11 décembre. Le vote final dépend des motions de censure.","fait":false},{"date":"2026-12-11","titre":"49.3 engagé sur la première partie","detail":"Le gouvernement engage sa responsabilité. Les deux motions de censure (116 et 61 députés) sont rejetées le 14 décembre.","fait":true},{"date":"2026-12-14","titre":"49.3 engagé sur la seconde partie","detail":"Deux nouvelles motions de censure sont déposées (118 et 61 députés). Le résultat du vote n'est pas encore publié.","fait":true},{"date":"","titre":"Lecture définitive","detail":"Visée vers le 18 ou 19 décembre.","fait":false},{"date":"","titre":"Conseil constitutionnel","detail":"S'il est saisi, il a en principe un mois pour se prononcer.","fait":false},{"date":"","titre":"Publication au Journal officiel","detail":"Les chiffres deviennent définitifs.","fait":false}],"parametres":{"annee":2026,"tranches":[11844,30200,86353,185737],"valeurs":{"qfHalf":1845,"decoteSingle":915,"decoteCouple":1513},"note":"Tranches, quotient familial et décote : chiffres du projet de loi. Les autres plafonds sont revalorisés comme la première tranche (estimation)."}},"breves":[{"date":"2026-12-14","titre":"Budget 2027 : deuxième 49.3","texte":"Les motions de censure visant la première partie ont été rejetées le 14 décembre. Le gouvernement a engagé sa responsabilité sur la seconde partie le même jour. Deux nouvelles motions sont déposées.","source":"Assemblée nationale, dossier législatif","lien":"https://www.assemblee-nationale.fr/dyn/17/dossiers/plf_2027"},{"date":"2026-12-11","titre":"Budget 2027 : le 49.3 est engagé","texte":"Le gouvernement a engagé sa responsabilité à l'Assemblée sur la première partie du texte, le 11 décembre. Deux motions de censure ont été déposées. Leur issue n'est pas encore publiée.","source":"Assemblée nationale, dossier législatif","lien":"https://www.assemblee-nationale.fr/dyn/17/dossiers/plf_2027"},{"date":"2026-12-10","titre":"Budget 2027 : le texte repart à l'Assemblée","texte":"Après l'échec de la commission mixte paritaire, le projet revient devant les députés. Le gouvernement devrait utiliser le 49.3. L'adoption définitive est visée vers le 18 ou 19 décembre.","source":"Assemblée nationale, dossier législatif","lien":"https://www.assemblee-nationale.fr/dyn/17/dossiers/plf_2027"},{"date":"2026-12-10","titre":"Et si la loi n'est pas votée à temps ?","texte":"Sans loi de finances promulguée au 31 décembre, une loi spéciale permet de continuer à percevoir l'impôt. La revalorisation du barème attend alors la loi votée plus tard, comme début 2025 et début 2026.","source":"Sénat, dossier législatif","lien":"https://www.senat.fr/dossier-legislatif/pjlf2027.html"},{"date":"2026-10-01","titre":"Barème relevé de 2,1 %","texte":"Première tranche à 11 % à partir de 11 844 € par part, tranche à 30 % à partir de 30 200 €, à 41 % à partir de 86 353 € et à 45 % au-delà de 185 737 €. La grille du prélèvement à la source est relevée dans les mêmes proportions.","source":"Assemblée nationale, projet de loi (article 2)","lien":"https://www.assemblee-nationale.fr/dyn/17/dossiers/plf_2027"},{"date":"2026-10-28","titre":"Quotient familial et décote revalorisés","texte":"L'avantage par demi-part passerait de 1 807 € à 1 845 €. La décote s'appliquerait sous 915 € d'impôt pour une personne seule et 1 513 € pour un couple.","source":"Assemblée nationale, dossier législatif","lien":"https://www.assemblee-nationale.fr/dyn/17/dossiers/plf_2027"},{"date":"2026-12-10","titre":"Encore en discussion","texte":"L'abattement de 10 % des retraités et la fiscalité des locations meublées (LMNP) dépendent du texte final et de la décision du Conseil constitutionnel. 2042 les mettra à jour dès la publication.","source":"Sénat, dossier législatif","lien":"https://www.senat.fr/dossier-legislatif/pjlf2027.html"}]};
+const P2026_BASE={...PARAMS[2026]};
+let ACTU=ACTU_INTEGRE;
+try{const c=JSON.parse(localStorage.getItem("actu.v1")||"null");if(c&&c.maj>=ACTU.maj)ACTU=c}catch(e){}
+function applyActu(a){const p=a.loi&&a.loi.parametres;if(!p||p.annee!==2026)return;const P={...P2026_BASE};
+  const ok=(x,b)=>typeof x==="number"&&x>b*.8&&x<b*1.25;
+  if(Array.isArray(p.tranches)&&p.tranches.length===4&&p.tranches.every((x,k)=>ok(x,P2026_BASE.b[k])))P.b=p.tranches.slice();
+  const map={qfHalf:"qfHalf",qfParentIsole:"qfPI",qfCaseL:"qfL",decoteSingle:"decS",decoteCouple:"decC",salMin:"salMin",salMax:"salMax",pensMin:"pensMin",pensMax:"pensMax",perMin:"perMin",perMax:"perMax",abattAge:"aAge",abattAgeSeuil1:"aAgeS1",abattAgeSeuil2:"aAgeS2",abattRattache:"aRatt",complementInvalidite:"compInv",complementVeuf:"compVeuf"};
+  for(const[k,v]of Object.entries(p.valeurs||{}))if(map[k]&&ok(v,P2026_BASE[map[k]]))P[map[k]]=v;
+  P.seuilNR=P.b[1];P.label=a.loi.statut==="officiel"?"Revenus 2026, déclaration 2027":"Revenus 2026, déclaration 2027 (projet de loi)";PARAMS[2026]=P}
+applyActu(ACTU);
+const dFr=s=>{if(!s)return"";const d=new Date(s+"T12:00:00");return isNaN(d)?"":d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})};
+function actuImpact(){const base=S.year===2026?2025:S.year;const a=compute({...S,year:base}),b=compute({...S,year:2026});return{base,a,b,e:b.impotNet-a.impotNet}}
+function renderActuBan(){const el=$("actuBan");if(!el)return;const L=ACTU.loi;
+  if(S.year===2026&&L&&L.statut!=="officiel"){el.innerHTML="🛠️<div><b>Projet de loi de finances pour 2027</b>Chiffres provisoires, mis à jour automatiquement à la publication de la loi.</div>";el.hidden=false;return}
+  if(!L){el.hidden=true;return}const m=actuImpact();if(m.a.impotNet<=0&&m.b.impotNet<=0){el.hidden=true;return}
+  el.innerHTML="📰<div><b>"+esc(L.titre)+(L.statut==="officiel"?"":" (projet)")+"</b>À revenus égaux, votre impôt serait de "+euro(m.b.impotNet)+(Math.abs(m.e)>=1?" ("+(m.e>0?"+":"−")+euro(Math.abs(m.e))+")":"")+". Voir le détail.</div>";el.hidden=false}
+function renderActu(){const L=ACTU.loi,h=[];
+  if(L){const off=L.statut==="officiel";h.push('<div class="card"><h4>'+esc(L.titre)+'<span class="badge" style="background:'+(off?"#16a34a":"#ea8a00")+'">'+(off?"Officiel":"Projet")+'</span></h4><p style="margin:0">'+esc(L.resume)+'</p></div>');
+    const m=actuImpact();h.push('<div class="card"><h4>Ce que ça change pour vous</h4>');
+    if(m.a.rni<=0)h.push('<p style="margin:0;color:var(--soft)">Remplissez votre simulation pour voir l\'effet du texte sur votre impôt.</p>');
+    else{h.push('<div class="kv"><span>Règles actuelles (revenus '+m.base+')</span><b>'+euro(m.a.impotNet)+'</b></div><div class="kv"><span>'+(off?"Loi":"Projet")+' 2027, mêmes revenus</span><b>'+euro(m.b.impotNet)+'</b></div><div class="kv"><span>Différence</span><b>'+(m.e>0?"+":m.e<0?"−":"")+euro(Math.abs(m.e))+'</b></div>');
+      h.push('<p style="margin:8px 0 0">'+(Math.abs(m.e)<1?"Aucun changement pour vous.":m.e<0?"À revenus égaux, vous paieriez "+euro(-m.e)+" de moins, grâce à la revalorisation du barème.":"À revenus égaux, vous paieriez "+euro(m.e)+" de plus.")+'</p>');
+      if(S.year!==2026)h.push('<button type="button" class="btn main" id="actuSim" style="margin-top:10px">Simuler mes revenus 2026</button>')}
+    h.push('</div><div class="card"><h4>Où en est le texte</h4><ul class="tl">'+L.etapes.map(e=>'<li class="'+(e.fait?"ok":"")+'">'+esc(e.titre)+'<small>'+esc([dFr(e.date),e.detail].filter(Boolean).join(". "))+'</small></li>').join("")+'</ul>'+(L.parametres&&L.parametres.note?'<p style="margin:0;font-size:13px;color:var(--soft)">'+esc(L.parametres.note)+'</p>':'')+'</div>')}
+  if(ACTU.breves&&ACTU.breves.length)h.push('<div class="card"><h4>Brèves</h4>'+ACTU.breves.map(b=>'<div class="brv"><small>'+dFr(b.date)+'</small><br><b>'+esc(b.titre)+'</b><p style="margin:4px 0">'+esc(b.texte)+'</p>'+(b.lien?'<a href="'+esc(b.lien)+'" target="_blank" rel="noopener" style="color:var(--acc);font-size:13px">Source : '+esc(b.source||"article")+'</a>':'')+'</div>').join("")+'</div>');
+  h.push('<div class="card"><h4>Actualités officielles</h4><p style="margin:0">Les dernières actualités de l\'administration : <a href="https://www.service-public.gouv.fr/particuliers/actualites" target="_blank" rel="noopener" style="color:var(--acc)">Service-Public.gouv.fr</a></p></div>');
+  h.push('<p class="note">Informations à jour du '+dFr(ACTU.maj)+'.</p>');
+  $("actuBody").innerHTML=h.join("");const b=$("actuSim");if(b)b.onclick=()=>{S.year=2026;update();$("actu").close();toast("Simulation passée en revenus 2026 (projet)")};
+  try{localStorage.setItem("actu.vu",ACTU.maj)}catch(e){};$("actuDot").hidden=true}
+function actuDot(){let vu="";try{vu=localStorage.getItem("actu.vu")||""}catch(e){}$("actuDot").hidden=!(ACTU.maj>vu)}
+setTimeout(()=>{$("actuBan").onclick=()=>openD("actu");actuDot();renderActuBan(); fetch("https://alexgab104.github.io/2042-actu/actu.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null).then(a=>a||fetch("actu.json",{cache:"no-store"}).then(r=>r.ok?r.json():null)).then(a=>{if(a&&a.maj>=ACTU.maj){ACTU=a;applyActu(a);try{localStorage.setItem("actu.v1",JSON.stringify(a))}catch(e){}update()}actuDot()}).catch(()=>actuDot());},0);
+window.__engine={compute,PARAMS,DEFAULT};
+
+/* ================= État ================= */
+const KEY="impot.v1";
+let S={...DEFAULT};
+try{const raw=localStorage.getItem(KEY);if(raw)S={...DEFAULT,...JSON.parse(raw)}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const couple=()=>S.situation==="couple";
+const SITS=[["celibataire","Célibataire"],["couple","Marié(e) / Pacsé(e)"],["divorce","Divorcé(e) / Séparé(e)"],["veuf","Veuf / Veuve"]];
+
+/* ================= Fiches d'aide ================= */
+const HELP={
+situation:["Quelle situation familiale choisir ?",`Indiquez votre situation **au 31 décembre** de l'année des revenus.
+• **Marié(e) ou pacsé(e)** : vous faites une seule déclaration à deux. Si vous vous êtes marié(e) ou pacsé(e) dans l'année, c'est aussi une déclaration commune pour toute l'année (sauf si vous choisissez de déclarer séparément).
+• **En couple sans être marié(e) ni pacsé(e)** : chacun fait sa propre déclaration. Choisissez **Célibataire**.
+• **Divorcé(e) / séparé(e)** : vous ne vivez plus avec votre ex-conjoint.
+• **Veuf / veuve** : votre conjoint est décédé. Avec des enfants à charge, vous gardez le même nombre de parts qu'un couple.`],
+enfants:["Enfants à charge",`Comptez les enfants qui vivent avec vous à plein temps :
+• les enfants **mineurs** ;
+• les enfants **majeurs de moins de 21 ans** (ou **moins de 25 ans s'ils font des études**) que vous choisissez de garder dans votre foyer fiscal ;
+• les enfants **handicapés**, quel que soit leur âge.
+Les 2 premiers enfants donnent chacun **une demi-part**, et **une part entière** à partir du 3e : plus de parts = moins d'impôt.
+Un enfant majeur peut aussi faire sa propre déclaration ; vous pouvez alors déduire une pension alimentaire versée pour lui (voir « Pensions alimentaires »).
+**Enfant majeur marié, pacsé ou ayant lui-même des enfants** : s'il demande à être rattaché à votre foyer, vous ne gagnez pas de part mais un **abattement de 6 855 €** par personne rattachée (lui, son conjoint, ses enfants). Indiquez le nombre de personnes (case 0DN).`],
+alternee:["Résidence alternée",`Si vous êtes séparé(e) et que l'enfant vit **la moitié du temps chez chacun de ses parents**, il compte **pour moitié** chez chaque parent.
+Ne comptez pas cet enfant une deuxième fois dans « Enfants à charge ».`],
+invalides:["Enfants invalides",`Enfants titulaires de la **carte mobilité inclusion (CMI) mention « invalidité »** ou de la carte d'invalidité. Chacun donne **une demi-part supplémentaire**.`],
+parentIsole:["Parent isolé (case T)",`Cochez si **toutes** ces conditions sont réunies :
+• vous êtes célibataire, divorcé(e) ou séparé(e) ;
+• vous **vivez seul(e)** : pas en couple, même sans être marié(e) ;
+• vous avez au moins un enfant à charge.
+Vous gagnez **une demi-part en plus**. Si vous vivez en concubinage, ne cochez pas.`],
+caseL:["Avoir élevé seul(e) un enfant (case L)",`Cochez si vous **vivez seul(e)**, **sans enfant à charge** aujourd'hui, et que vous avez **élevé seul(e) au moins un enfant pendant au moins 5 ans** pendant que vous viviez seul(e).
+Vous gagnez une demi-part, avec un avantage limité à environ **1 079 €**.`],
+invalidite:["Âge, invalidité et anciens combattants",`• **Invalidité (case P ou F)** : vous avez la **carte mobilité inclusion mention « invalidité »** (taux d'au moins 80 %), ou une pension d'invalidité d'au moins 40 % (accident du travail, militaire).
+• **Ancien combattant (case W ou S)** : vous avez **plus de 74 ans** et la **carte du combattant** (ou vous êtes veuf/veuve d'un ancien combattant dans ce cas).
+Les cases P, F, W et S donnent chacune **une demi-part supplémentaire** (pas cumulables pour une même personne).
+
+**Abattement personnes âgées ou invalides** : si vous avez **65 ans ou plus** au 31 décembre, ou une carte d'invalidité, votre revenu imposable baisse de **2 822 €** (revenu net jusqu'à 17 670 €) ou de **1 411 €** (jusqu'à 28 430 €). L'abattement est doublé si vous remplissez tous les deux la condition. Calcul automatique.`],
+salaires:["Salaires nets imposables",`C'est le salaire **net imposable** de l'année entière (ce n'est **pas** le « net à payer » versé sur votre compte).
+**Où le trouver ?**
+• Sur votre **fiche de paie de décembre**, ligne « net imposable cumulé » ou « cumul imposable ».
+• Ou directement sur votre **déclaration en ligne** sur impots.gouv.fr : le montant est déjà pré-rempli en case 1AJ (1BJ pour le conjoint).
+Ajoutez-y les **allocations chômage** et les **indemnités journalières maladie** imposables, si vous en avez reçu.`],
+fraisReels:["Abattement de 10 % ou frais réels ?",`Pour vos frais de travail, l'administration retire **automatiquement 10 %** de votre salaire (entre 509 € et 14 555 € pour les revenus 2025). Vous n'avez rien à faire.
+Vous pouvez à la place déduire vos **frais réels** si vous pouvez les justifier :
+• **trajets domicile-travail** en voiture (barème kilométrique, en général jusqu'à 40 km par trajet) ;
+• **repas** pris sur le lieu de travail (une partie seulement) ;
+• formation, matériel, vêtements de travail spécifiques…
+**Règle simple** : choisissez les frais réels seulement s'ils dépassent l'abattement de 10 %. L'outil ci-dessous fait la comparaison pour vous.`],
+pensions:["Pensions et retraites",`Retraites de base et complémentaires, pensions d'invalidité imposables, rentes… Indiquez le **montant net imposable** de l'année.
+**Où le trouver ?** Sur l'**attestation fiscale** envoyée par vos caisses (Assurance retraite, Agirc-Arrco…) ou pré-rempli sur votre déclaration en ligne (case 1AS / 1BS).
+Un abattement de 10 % est appliqué automatiquement.`],
+micro:["Micro-entreprise : quelle ligne remplir ?",`Si vous êtes **auto-entrepreneur** ou que vous louez un logement **meublé**, inscrivez votre **chiffre d'affaires** (tout ce que vous avez encaissé), **pas votre bénéfice**. Un pourcentage est retiré automatiquement pour vos frais.
+• **71 %** : vente de marchandises, restauration, **chambres d'hôtes**.
+• **50 %** : prestations de services commerciales ou artisanales (coiffure, plomberie, VTC, ménage…). Les **locations meublées** ont leurs propres lignes (rubrique location meublée).
+• **34 %** : professions libérales (consultant, graphiste, coach, formateur, développeur…).
+**Versement libératoire** : si vous avez choisi cette option, votre impôt est déjà payé avec vos cotisations ; ne remplissez pas ces lignes.
+Pour un **meublé de tourisme** (location courte durée type Airbnb), utilisez les lignes dédiées juste en dessous.`],
+foncier:["Micro-foncier ou régime réel ?",`Concerne la **location vide** (non meublée). Pour un meublé, utilisez la rubrique auto-entrepreneur et location meublée.
+• **Micro-foncier** : si vos loyers ne dépassent pas **15 000 € par an**, l'administration retire **automatiquement 30 %** pour vos charges. Très simple : vous déclarez juste les loyers.
+• **Régime réel** : vous déduisez vos **vraies charges** : intérêts d'emprunt, travaux, taxe foncière, assurance, frais d'agence, charges de copropriété non récupérables… Vous remplissez alors le formulaire 2044.
+**Règle simple** : le réel est intéressant si vos charges dépassent **30 % de vos loyers**. Attention, le choix du réel vous engage pour **3 ans**.
+Entrez vos chiffres ci-dessous : le simulateur calcule les deux et vous dit le moins cher.
+**Déficits des années précédentes** : les déficits fonciers pas encore utilisés (case 4BD de votre avis) se déduisent de vos loyers de l'année, mais pas de vos autres revenus.`],
+capitaux:["Flat tax ou barème progressif ?",`Concerne les **intérêts** (comptes à terme, PEL récents…), **dividendes** d'actions et **plus-values** de vente de titres.
+**Où trouver les montants ?** Sur l'**imprimé fiscal unique (IFU)** envoyé par votre banque en début d'année.
+• **Flat tax (par défaut)** : ces revenus sont taxés à **12,8 %**, plus les prélèvements sociaux.
+• **Barème progressif (case 2OP)** : ils s'ajoutent à vos autres revenus, avec un abattement de **40 % sur les dividendes**. Souvent plus intéressant si votre taux marginal est de **0 % ou 11 %**.
+L'option vaut pour **tous** vos revenus de placement de l'année.
+Ne mettez rien pour le **Livret A, LDDS, LEP** (non imposables). L'assurance-vie a ses propres lignes.`],
+pensionAlim:["Pensions alimentaires versées",`Vous pouvez déduire les pensions que vous versez :
+• à un **enfant majeur** qui ne fait pas partie de votre foyer fiscal et qui est dans le besoin (limite d'environ **6 700 €** par an et par enfant) ;
+• à votre **ex-conjoint**, si elle est fixée par le juge ;
+• à vos **parents** ou grands-parents dans le besoin.
+Pas pour un enfant mineur qui vit avec vous : il compte déjà dans vos parts.`],
+per:["Plan d'épargne retraite (PER)",`Les sommes que **vous** avez versées volontairement sur un **Plan d'épargne retraite** sont retirées de votre revenu imposable.
+Votre plafond est indiqué sur votre **dernier avis d'impôt**, rubrique « plafond épargne retraite ». Le simulateur calcule le plafond de l'année (10 % des revenus professionnels). Si votre avis indique des **plafonds non utilisés des années précédentes**, entrez-les dans la ligne prévue : ils s'ajoutent.
+Ne comptez pas les versements de votre employeur ni l'intéressement placé sur un PER d'entreprise.`],
+dons:["Dons aux associations",`Gardez le **reçu fiscal** envoyé par l'association.
+• **Associations d'aide aux personnes en difficulté** (Restos du cœur, Secours populaire, Croix-Rouge… pour l'aide alimentaire ou le logement) : **75 %** du don est retiré de votre impôt, jusqu'à **1 000 €** de dons.
+• **Autres associations ou fondations d'intérêt général** : **66 %** du don, dans la limite de **20 %** de votre revenu imposable.
+Exemple : un don de 100 € à une association à 66 % ne vous coûte réellement que 34 €.`],
+ehpad:["Hébergement en EHPAD",`Frais de **dépendance et d'hébergement** en maison de retraite (EHPAD) pour vous ou votre conjoint, **après déduction des aides** (APA…).
+Réduction de **25 %**, dans la limite de 10 000 € de frais par personne hébergée.`],
+scolarite:["Enfants scolarisés",`Indiquez le nombre d'**enfants à charge** scolarisés pendant l'année scolaire en cours au 31 décembre :
+• collège : **61 €** de réduction par enfant ;
+• lycée : **153 €** ;
+• études supérieures : **183 €**.`],
+emploiDomicile:["Emploi à domicile",`Ménage, jardinage, garde d'enfants **à domicile**, soutien scolaire, aide à une personne âgée… payés via le **CESU**, **Pajemploi** ou une **entreprise agréée**.
+Vous récupérez **50 %** des sommes payées (après déduction des aides reçues), dans la limite de 12 000 € de dépenses (+ 1 500 € par enfant à charge, maximum 15 000 €).
+C'est un **crédit d'impôt** : il vous est remboursé même si vous ne payez pas d'impôt.
+**Plafond global des niches** : l'emploi à domicile et la garde d'enfants donnent au plus **10 000 €** d'avantage par an au total ; l'excédent est repris dans l'impôt.`],
+garde:["Garde des jeunes enfants",`Frais de **crèche, assistante maternelle agréée, garderie** ou centre de loisirs pour des enfants de **moins de 6 ans** au 1er janvier.
+Indiquez le montant payé **après déduction des aides de la CAF** (complément de libre choix du mode de garde). Vous récupérez **50 %**, dans la limite de 3 500 € de frais par enfant. Les repas facturés ne comptent pas.`],
+prelevement:["Impôt déjà prélevé à la source",`Le total d'impôt **déjà payé pendant l'année** :
+• les **retenues sur vos fiches de paie** ou de retraite (ligne « impôt sur le revenu prélevé à la source ») ;
+• les **acomptes** prélevés sur votre compte bancaire (indépendants, loyers…).
+**Où le trouver ?** Dans votre espace particulier sur **impots.gouv.fr**, rubrique « Gérer mon prélèvement à la source ».
+Cela permet d'estimer si vous aurez un **reste à payer** ou un **remboursement**. Laissez 0 si vous ne savez pas.
+**Avance de janvier** : si vous avez reçu en janvier une avance de 60 % sur vos réductions et crédits d'impôt (emploi à domicile, garde, dons, EHPAD), indiquez-la : elle est déduite du remboursement final (case 8EA).`],
+meubleTourisme:["Meublé de tourisme (Airbnb, gîte…)",`Pour une location **meublée de courte durée** à des touristes (Airbnb, Abritel, gîte…), inscrivez vos **loyers encaissés**.
+• **Classé** (vous avez un classement « meublé de tourisme » de 1 à 5 étoiles) : abattement de **50 %** sur les revenus 2025, jusqu'à 77 700 € de loyers (71 % et 188 700 € sur les revenus 2024).
+• **Non classé** : abattement de **30 %** sur les revenus 2025, jusqu'à **15 000 €** de loyers (50 % et 77 700 € sur les revenus 2024).
+Au-delà de ces plafonds, le régime réel (avec un comptable, en général) devient obligatoire.
+Une location meublée **à l'année** (bail classique, LMNP) se met dans la ligne « Location meublée à l'année » (abattement 50 %, jusqu'à 77 700 €). Ces loyers supportent aussi les prélèvements sociaux.`],
+assuranceVie:["Assurance-vie : retraits (rachats)",`Seuls les **gains** compris dans vos **retraits** (rachats) sont imposables, pas le capital versé. Votre assureur vous envoie chaque année un **imprimé fiscal** avec ces montants.
+• **Contrat de plus de 8 ans** : un abattement de **4 600 €** par an (**9 200 €** pour un couple) s'applique, puis **7,5 %** d'impôt (12,8 % sur la part liée aux versements au-delà de 150 000 €).
+• **Contrat de moins de 8 ans** : **12,8 %** (flat tax) pour les versements faits depuis le 27 septembre 2017.
+• Avec l'**option barème (case 2OP)**, ces gains s'ajoutent à vos revenus.
+L'assureur prélève souvent un acompte lors du retrait : indiquez-le dans « Impôt déjà prélevé par la banque ». Les prélèvements sociaux sont déjà retenus par l'assureur.
+Laissez vide si vous n'avez rien retiré cette année : un contrat qui « travaille » n'est pas imposé.`],
+moinsValues:["Moins-values et abattements",`• **Moins-values des années précédentes** : si vous avez perdu de l'argent en vendant des actions les années passées, ces pertes se déduisent de vos plus-values de cette année (pendant 10 ans). Le montant restant figure sur votre déclaration 2074 ou votre avis.
+• **Abattement pour durée de détention** : uniquement avec l'**option barème (case 2OP)**, et seulement pour des titres **achetés avant 2018**. Il retire **50 %** de la plus-value si vous les avez gardés **2 à 8 ans**, **65 %** au-delà de **8 ans**. Indiquez la part de vos plus-values concernée.`],
+acomptes:["Impôt déjà prélevé par la banque (case 2CK)",`Quand vous touchez des **intérêts**, des **dividendes** ou un retrait d'**assurance-vie**, la banque retient souvent tout de suite un acompte d'impôt (12,8 % ou 7,5 %).
+Ce montant figure sur l'**imprimé fiscal unique (IFU)** de votre banque, en **case 2CK**. Il est déduit de votre impôt, et remboursé s'il est trop élevé.
+Si vous aviez demandé à en être **dispensé** (revenus modestes), laissez 0.`],
+exceptionnels:["Revenus exceptionnels",`Un revenu **exceptionnel** et **ponctuel** ferait d'un coup grimper votre tranche d'imposition. Le « **système du quotient** » adoucit l'impôt : on n'ajoute qu'**un quart** du revenu exceptionnel à vos revenus, puis on multiplie le supplément d'impôt par 4.
+**Exemples** : indemnité de départ à la retraite, prime exceptionnelle non récurrente, sommes débloquées d'un plan d'épargne… (case **0XX**).
+Ne mettez **pas** ce montant dans vos salaires : il est compté ici à part. Pour des **arriérés** de salaire ou de pension (revenus différés), le calcul est un peu différent : l'app donne une approximation.`],
+csg:["CSG déductible (case 6DE)",`Une partie de la **CSG** payée l'année d'avant sur vos **revenus du patrimoine** (loyers, placements imposés au barème) est déductible : **6,8 %** de ces revenus.
+Le montant est **pré-rempli** sur votre déclaration en ligne, en **case 6DE**. Recopiez-le ici.
+La CSG déductible sur vos **salaires** est déjà retirée du « net imposable » : n'ajoutez rien pour elle.`],
+hautsRevenus:["Hauts revenus : lissage et contribution différentielle",`Au-delà de **250 000 €** de revenu fiscal de référence (**500 000 €** pour un couple), une **contribution exceptionnelle** de 3 % puis 4 % s'ajoute à l'impôt.
+Si ce revenu élevé est **exceptionnel** (vente d'entreprise, grosse plus-value…), un **lissage** est possible quand votre revenu est au moins **1,5 fois** la moyenne des deux années précédentes, et que ces deux années étaient sous les seuils.
+Indiquez le **revenu fiscal de référence** des deux années précédentes (sur vos anciens avis d'impôt) : l'app calcule si le lissage vous est favorable. Il se demande par **réclamation** auprès de votre centre des impôts.
+**Contribution différentielle (CDHR)** : depuis les revenus 2025, les foyers au-dessus de ces seuils doivent payer au moins **20 %** de leur revenu fiscal de référence (impôt, flat tax et contribution exceptionnelle compris). Ce minimum est réduit de **12 500 €** pour un couple et de **1 500 €** par personne à charge, avec une entrée progressive jusqu'à 330 000 € (660 000 € pour un couple). Le simulateur calcule le complément ; indiquez l'acompte versé en décembre dans « Impôt déjà payé ».`],
+nonResident:["Vous vivez hors de France",`Vous êtes **domicilié(e) hors de France** mais vous avez des revenus français (loyers, pension, salaire…).
+• Ces revenus sont imposés à un **taux minimum** : **20 %** jusqu'à 29 579 € (revenus 2025), **30 %** au-delà, sauf si le barème normal donne plus.
+• **Taux moyen** : si l'impôt calculé sur vos **revenus mondiaux** donne un taux plus faible, vous pouvez le demander. Indiquez vos revenus mondiaux (français + étrangers) pour que l'app compare.
+• Les **réductions et crédits d'impôt** ne s'appliquent en principe pas, sauf si vous tirez l'essentiel de vos revenus de France.
+Les conventions fiscales entre pays peuvent changer la règle : en cas de doute, utilisez le simulateur pour non-résidents d'impots.gouv.fr ou demandez conseil.`]
+};
+function md(t){
+  let out="",list=false;
+  for(const line of t.split("\n")){
+    const h=esc(line.replace(/^•\s*/,"")).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
+    if(/^•/.test(line)){if(!list){out+="<ul>";list=true}out+="<li>"+h+"</li>"}
+    else{if(list){out+="</ul>";list=false}out+="<p>"+h+"</p>"}
+  }
+  return out+(list?"</ul>":"");
+}
+
+/* ================= Formulaire (déclaratif) ================= */
+const always=()=>true;
+const SECTIONS=[
+ ["Votre foyer",[
+  {k:"situation",t:"select",l:"Situation familiale",topic:"situation"},
+  {k:"enfants",t:"count",l:"Enfants à charge",topic:"enfants"},
+  {k:"enfantsAlternes",t:"count",l:"Enfants en résidence alternée",topic:"alternee"},
+  {k:"rattachesMaries",t:"count",l:"Enfants majeurs mariés rattachés (personnes)",h:"Enfant, conjoint et petits-enfants, case 0DN",topic:"enfants"},
+  {k:"enfantsInvalides",t:"count",l:"dont enfants invalides",topic:"invalides",show:()=>S.enfants>0,max:()=>S.enfants},
+  {k:"parentIsole",t:"bool",l:"Je vis seul(e) avec mes enfants",h:"Parent isolé, case T",topic:"parentIsole",show:()=>!couple()&&S.situation!=="veuf"&&S.enfants+S.enfantsAlternes>0},
+  {k:"caseL",t:"bool",l:"J'ai élevé seul(e) un enfant pendant 5 ans",h:"Case L",topic:"caseL",show:()=>!couple()&&S.enfants+S.enfantsAlternes===0},
+  {k:"senior1",t:"bool",l:()=>couple()?"Déclarant 1 : 65 ans ou plus":"65 ans ou plus",h:()=>"Né(e) avant le 1er janvier "+(S.year-64),topic:"invalidite"},
+  {k:"invalide1",t:"bool",l:()=>couple()?"Déclarant 1 : carte d'invalidité":"Carte d'invalidité",h:"Carte mobilité inclusion « invalidité », case P",topic:"invalidite"},
+  {k:"combattant1",t:"bool",l:()=>couple()?"Déclarant 1 : ancien combattant de plus de 74 ans":"Ancien combattant de plus de 74 ans",h:"Case W",topic:"invalidite"},
+  {k:"senior2",t:"bool",l:"Déclarant 2 : 65 ans ou plus",h:()=>"Né(e) avant le 1er janvier "+(S.year-64),topic:"invalidite",show:couple},
+  {k:"invalide2",t:"bool",l:"Déclarant 2 : carte d'invalidité",h:"Case F",topic:"invalidite",show:couple},
+  {k:"combattant2",t:"bool",l:"Déclarant 2 : ancien combattant de plus de 74 ans",h:"Case S",topic:"invalidite",show:couple}]],
+ [()=>couple()?"Salaires et retraites, déclarant 1":"Salaires et retraites",[
+  {k:"salaires1",t:"money",l:"Salaire net imposable de l'année",h:"Fiche de paie de décembre, case 1AJ",topic:"salaires"},
+  {k:"fraisReels1",t:"bool",l:"Déduire mes frais réels",h:"Sinon, 10 % sont déduits automatiquement",topic:"fraisReels"},
+  {k:"montantFrais1",t:"money",l:"Montant des frais réels",h:"Case 1AK",show:()=>S.fraisReels1},
+  {t:"choose",l:"Frais réels ou 10 % ? M'aider à choisir",topic:"fraisReels",dec:1,show:()=>S.salaires1>0},
+  {k:"pensions1",t:"money",l:"Retraites et pensions",h:"Attestation de vos caisses, case 1AS",topic:"pensions"}]],
+ ["Salaires et retraites, déclarant 2",[
+  {k:"salaires2",t:"money",l:"Salaire net imposable de l'année",h:"Fiche de paie de décembre, case 1BJ",topic:"salaires"},
+  {k:"fraisReels2",t:"bool",l:"Déduire mes frais réels",h:"Sinon, 10 % sont déduits automatiquement",topic:"fraisReels"},
+  {k:"montantFrais2",t:"money",l:"Montant des frais réels",h:"Case 1BK",show:()=>S.fraisReels2},
+  {t:"choose",l:"Frais réels ou 10 % ? M'aider à choisir",topic:"fraisReels",dec:2,show:()=>S.salaires2>0},
+  {k:"pensions2",t:"money",l:"Retraites et pensions",h:"Attestation de vos caisses, case 1BS",topic:"pensions"}],couple],
+ ["Auto-entrepreneur et location meublée",[
+  {k:"microBICVente",t:"money",l:"Vente, restauration, chambres d'hôtes",h:"Chiffre d'affaires, abattement 71 %",topic:"micro"},
+  {k:"microBICServices",t:"money",l:"Services, artisanat",h:"Chiffre d'affaires, abattement 50 %",topic:"micro"},
+  {k:"microBNC",t:"money",l:"Profession libérale",h:"Chiffre d'affaires, abattement 34 %",topic:"micro"},
+  {k:"meubleClasse",t:"money",l:"Meublé de tourisme classé",h:()=>S.year>=2025?"Loyers encaissés, abattement 50 %":"Loyers encaissés, abattement 71 %",topic:"meubleTourisme"},
+  {k:"meubleNonClasse",t:"money",l:"Meublé de tourisme non classé (Airbnb…)",h:()=>S.year>=2025?"Loyers encaissés, abattement 30 %":"Loyers encaissés, abattement 50 %",topic:"meubleTourisme"},
+  {k:"meubleLongue",t:"money",l:"Location meublée à l'année (LMNP)",h:"Loyers encaissés, abattement 50 %",topic:"meubleTourisme"}]],
+ ["Location vide (loyers)",[
+  {k:"regimeFoncier",t:"opts",l:"Régime",topic:"foncier",opts:[["micro","Micro-foncier"],["reel","Régime réel"]]},
+  {t:"choose",l:"Micro-foncier ou réel ? M'aider à choisir",topic:"foncier"},
+  {k:"loyersBruts",t:"money",l:"Loyers encaissés dans l'année",h:"Case 4BE, 30 % déduits automatiquement",topic:"foncier",show:()=>S.regimeFoncier==="micro"},
+  {k:"foncierReelNet",t:"money",neg:true,l:"Loyers moins charges (négatif = déficit)",h:"Résultat de la 2044, cases 4BA / 4BC",topic:"foncier",show:()=>S.regimeFoncier==="reel"},
+  {k:"deficitsFonciersAnterieurs",t:"money",l:"Déficits fonciers des années précédentes",h:"Sur votre dernier avis, case 4BD",topic:"foncier"}]],
+ ["Placements (banque, bourse)",[
+  {k:"dividendes",t:"money",l:"Dividendes d'actions",h:"Imprimé fiscal de la banque, case 2DC",topic:"capitaux"},
+  {k:"interets",t:"money",l:"Intérêts",h:"Hors Livret A, LDDS, LEP, case 2TR",topic:"capitaux"},
+  {k:"plusValues",t:"money",l:"Plus-values de vente d'actions",h:"Case 3VG",topic:"capitaux"},
+  {k:"moinsValues",t:"money",l:"Moins-values des années passées à déduire",h:"Pertes non encore utilisées",topic:"moinsValues",show:()=>S.plusValues>0},
+  {k:"pvAbatt50",t:"money",l:"dont titres d'avant 2018 gardés 2 à 8 ans",h:"Abattement 50 %",topic:"moinsValues",show:()=>S.plusValues>0&&S.optionBareme},
+  {k:"pvAbatt65",t:"money",l:"dont titres d'avant 2018 gardés plus de 8 ans",h:"Abattement 65 %",topic:"moinsValues",show:()=>S.plusValues>0&&S.optionBareme},
+  {k:"avPlus8",t:"money",l:"Assurance-vie : gains retirés, contrat de plus de 8 ans",h:"Imprimé de l'assureur, cases 2CH / 2VV",topic:"assuranceVie"},
+  {k:"avMoins8",t:"money",l:"Assurance-vie : gains retirés, contrat de moins de 8 ans",h:"Case 2UU / 2ZZ",topic:"assuranceVie"},
+  {k:"optionBareme",t:"bool",l:"Être imposé au barème plutôt qu'à la flat tax",h:"Case 2OP",topic:"capitaux"},
+  {t:"choose",l:"Flat tax ou barème ? M'aider à choisir",topic:"capitaux",show:()=>S.dividendes+S.interets+S.plusValues>0},
+  {k:"acomptesCapitaux",t:"money",l:"Impôt déjà prélevé par la banque",h:"Case 2CK de l'imprimé fiscal",topic:"acomptes",show:()=>S.dividendes+S.interets+S.avMoins8+S.avPlus8>0}]],
+ ["Sommes à déduire de vos revenus",[
+  {k:"pensionAlimentaire",t:"money",l:"Pensions alimentaires versées",h:"Enfant majeur, ex-conjoint, parents",topic:"pensionAlim"},
+  {k:"per1",t:"money",l:()=>couple()?"Versements sur un PER, déclarant 1":"Versements sur un PER",h:"Case 6NS",topic:"per"},
+  {k:"perReport1",t:"money",l:()=>couple()?"Plafonds PER non utilisés, déclarant 1":"Plafonds PER non utilisés des années passées",h:"Avis d'impôt, rubrique « plafond épargne retraite »",topic:"per",show:()=>S.per1>0},
+  {k:"per2",t:"money",l:"Versements sur un PER, déclarant 2",h:"Case 6NT",topic:"per",show:couple},
+  {k:"perReport2",t:"money",l:"Plafonds PER non utilisés, déclarant 2",h:"Avis d'impôt, rubrique « plafond épargne retraite »",topic:"per",show:()=>couple()&&S.per2>0},
+  {k:"csgDeductible",t:"money",l:"CSG déductible",h:"Préremplie, case 6DE (celle des placements au barème est calculée toute seule)",topic:"csg"}]],
+ ["Dépenses qui réduisent l'impôt",[
+  {k:"dons",t:"money",l:"Dons aux associations",h:"66 % remboursés, case 7UF",topic:"dons"},
+  {k:"donsAide",t:"money",l:"Dons aux Restos du cœur, Secours populaire…",h:"75 % remboursés, case 7UD",topic:"dons"},
+  {k:"ehpad",t:"money",l:"Maison de retraite (EHPAD)",h:"25 % remboursés, case 7CD",topic:"ehpad"},
+  {k:"scolCollege",t:"count",l:"Enfants au collège",h:"61 € par enfant",topic:"scolarite"},
+  {k:"scolLycee",t:"count",l:"Enfants au lycée",h:"153 € par enfant",topic:"scolarite"},
+  {k:"scolSup",t:"count",l:"Enfants en études supérieures",h:"183 € par enfant",topic:"scolarite"},
+  {k:"scolCollegeAlt",t:"count",l:"En résidence alternée : au collège",h:"30,50 € par enfant, case 7EB",topic:"scolarite",show:()=>S.enfantsAlternes>0||S.scolCollegeAlt>0},
+  {k:"scolLyceeAlt",t:"count",l:"En résidence alternée : au lycée",h:"76,50 € par enfant, case 7ED",topic:"scolarite",show:()=>S.enfantsAlternes>0||S.scolLyceeAlt>0},
+  {k:"scolSupAlt",t:"count",l:"En résidence alternée : études supérieures",h:"91,50 € par enfant, case 7EG",topic:"scolarite",show:()=>S.enfantsAlternes>0||S.scolSupAlt>0}]],
+ ["Dépenses remboursées même sans impôt",[
+  {k:"emploiDomicile",t:"money",l:"Aide à domicile (ménage, jardinage…)",h:"50 % remboursés, case 7DB",topic:"emploiDomicile"},
+  {k:"gardeEnfants",t:"money",l:"Crèche, nounou agréée",h:"Enfants de moins de 6 ans, 50 % remboursés",topic:"garde"},
+  {k:"enfantsMoins6",t:"count",l:"Nombre d'enfants de moins de 6 ans gardés",topic:"garde"}]],
+ ["Cas particuliers",[
+  {k:"revExceptionnels",t:"money",l:"Revenus exceptionnels",h:"Indemnité de départ, prime ponctuelle…, case 0XX",topic:"exceptionnels"},
+  {k:"rfrN1",t:"money",l:"Revenu fiscal de référence il y a 1 an",h:"Seulement si vous dépassez 250 000 €",topic:"hautsRevenus"},
+  {k:"rfrN2",t:"money",l:"Revenu fiscal de référence il y a 2 ans",h:"Pour le lissage de la contribution hauts revenus",topic:"hautsRevenus"},
+  {k:"nonResident",t:"bool",l:"Je vis hors de France (non-résident)",h:"Taux minimum de 20 % / 30 %",topic:"nonResident"},
+  {k:"revenusMondiaux",t:"money",l:"Revenus mondiaux du foyer",h:"France + étranger, pour le « taux moyen »",topic:"nonResident",show:()=>S.nonResident},
+  {t:"open",l:"Impôt sur la fortune immobilière (IFI) : calculer",open:"ifi"}]],
+ ["Impôt déjà payé",[
+  {k:"dejaPreleve",t:"money",l:()=>couple()?"Prélevé sur les salaires et pensions, déclarant 1":"Prélevé sur les salaires et pensions",h:"Cumul de l'année sur la fiche de paie de décembre, case 8HV",topic:"prelevement"},
+  {k:"dejaPreleve2",t:"money",l:"Prélevé sur les salaires et pensions, déclarant 2",h:"Case 8IV",topic:"prelevement",show:()=>couple()},
+  {k:"acomptesPAS",t:"money",l:"Acomptes d'impôt prélevés sur le compte",h:"Loyers, micro-entreprise…, case 8HW",topic:"prelevement"},
+  {k:"acomptesPS",t:"money",l:"Acomptes de prélèvements sociaux",h:"Sur les loyers, case 8HX",topic:"prelevement"},
+  {k:"avanceRecue",t:"money",l:"Avance reçue en janvier",h:"60 % de vos réductions et crédits de l'an dernier, case 8EA",topic:"prelevement"},
+  {k:"acompteCDHR",t:"money",l:"Acompte de contribution différentielle versé",h:"Payé en décembre, cases 8HR / 8HS",topic:"hautsRevenus",show:()=>S.acompteCDHR>0||window.__engine.compute(S).rfr>250000}]]
+];
+const val=f=>typeof f==="function"?f():f;
+const fmtField=v=>v?num(v).replace(/ /g," "):"";
+const FIELDS=[];
+function buildForm(){
+  let h="",n=0;
+  SECTIONS.forEach(([title,fields],si)=>{
+    h+=`<section data-s="${si}"><h2 data-t="${si}"></h2><div class="pan">`;
+    for(const f of fields){
+      const id="f"+(n++);f.id=id;FIELDS.push(f);
+      const q=f.topic?`<button type="button" class="q" data-help="${f.topic}" aria-label="Aide"></button>`:"";
+      const lab=`<label class="lab" for="${id}i"><span><span data-l="${id}"></span>${q}</span>${f.h?`<small data-h="${id}"></small>`:""}</label>`;
+      if(f.t==="open"){h+=`<div class="row" id="${id}"><button type="button" class="choose" data-open="${f.open}">${esc(f.l)}</button></div>`;continue}
+      if(f.t==="choose"){h+=`<div class="row" id="${id}"><button type="button" class="choose" data-help="${f.topic}" data-dec="${f.dec||1}">${esc(f.l)}</button></div>`;continue}
+      let ctl="";
+      if(f.t==="money")ctl=`<div class="money"><input id="${id}i" inputmode="${f.neg?"text":"decimal"}" placeholder="0" data-k="${f.k}"><span>€</span></div>`;
+      if(f.t==="count")ctl=`<div class="cnt"><button type="button" data-dec-k="${f.k}" aria-label="Moins">−</button><output id="${id}i" data-k="${f.k}">0</output><button type="button" data-inc-k="${f.k}" aria-label="Plus">+</button></div>`;
+      if(f.t==="bool")ctl=`<input type="checkbox" class="sw" id="${id}i" data-k="${f.k}">`;
+      if(f.t==="select")ctl=`<select id="${id}i" data-k="${f.k}">${SITS.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select>`;
+      if(f.t==="opts")ctl=`<div class="opts" role="group" id="${id}i">${f.opts.map(([v,l])=>`<button type="button" data-opt-k="${f.k}" data-v="${v}">${l}</button>`).join("")}</div>`;
+      h+=`<div class="row" id="${id}">${lab}${ctl}</div>`;
+    }
+    h+="</div></section>";
+  });
+  $("fields").innerHTML=h;
+}
+function fillForm(){
+  for(const f of FIELDS){
+    if(!f.k)continue;const el=$(f.id+"i");const v=S[f.k];
+    if(f.t==="money"&&document.activeElement!==el)el.value=fmtField(v);
+    if(f.t==="count")el.textContent=v;
+    if(f.t==="bool")el.checked=!!v;
+    if(f.t==="select")el.value=v;
+    if(f.t==="opts")el.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
+  }
+}
+function refreshVisibility(){
+  SECTIONS.forEach(([title,fields,show],si)=>{
+    document.querySelector(`[data-s="${si}"]`).hidden=show?!show():false;
+    document.querySelector(`[data-t="${si}"]`).textContent=val(title);
+  });
+  for(const f of FIELDS){
+    $(f.id).hidden=f.show?!f.show():false;
+    const l=document.querySelector(`[data-l="${f.id}"]`);if(l)l.textContent=val(f.l);
+    const hh=document.querySelector(`[data-h="${f.id}"]`);if(hh)hh.textContent=val(f.h);
+  }
+}
+
+/* ================= Résultat ================= */
+function renderResult(){
+  const r=compute(S),p=PARAMS[S.year];
+  $("bigVal").textContent=euro(r.impotNet);$("miniVal").textContent=euro(r.impotNet);
+  $("bigLab").textContent=r.impotNet<0?"Crédit d'impôt estimé (remboursé)":"Impôt sur le revenu estimé";
+  $("bigSub").textContent=p.label+(r.sousSeuil?". Moins de 61 € : rien à payer":"");
+  $("fParts").textContent=num(r.parts);$("fTmi").textContent=pct(r.tmi,0);$("fTm").textContent=pct(r.tauxMoyen);
+  $("fMois").textContent=euro(Math.max(0,r.impotNet)/12);$("fTot").textContent=euro(r.totalPrelevements);
+  const box=$("fSoldeBox");
+  if(paiementsDeja(S).length||S.avanceRecue>0||S.acompteCDHR>0){box.className=r.solde>=0?"pay":"back";$("fSoldeLab").textContent=r.solde>=0?"Reste à payer":"Remboursement attendu";$("fSolde").textContent=euro(Math.abs(r.solde))}
+  else{box.className="";$("fSoldeLab").textContent="Revenu imposable";$("fSolde").textContent=euro(r.rni)}
+  // Bande du barème
+  const B=brk(p),q=r.q||0,scale=Math.max(q*1.3,p.b[2]*1.1);
+  const cols=["#2d5b85","#4f8fc0","#8fd3ff","#ffb3c7","#ff5c8a"];
+  let bar="",axis="";
+  B.forEach((b,k)=>{
+    if(b.lower>=scale)return;
+    const hi=Math.min(b.upper,scale),w=(hi-b.lower)/scale*100,fill=Math.max(0,Math.min(q,hi)-b.lower)/(hi-b.lower)*100;
+    const bl=r.brackets[k],dark=k>=2&&fill>40;
+    bar+=`<div class="tr${dark?" dark":""}" style="flex:${w} 0 0"><i style="width:${fill}%;background:${cols[k]}"></i>${w>12?`<em>${pct(b.rate,0)}</em>`:""}${bl.tax>0&&w>12?`<u>${euro(bl.tax)}</u>`:""}</div>`;
+    if(k>0&&b.lower/scale<.9)axis+=`<span style="left:${b.lower/scale*100}%">${w>0?sp(nf0.format(b.lower)):""}</span>`;
+  });
+  $("bar").innerHTML=bar;$("axis").innerHTML=`<span style="left:0">0</span>`+axis;
+  const m=$("mark");m.textContent=(q>0?"Vous : "+euro(q):"Vous : 0 €")+" par part";
+  const pos=Math.min(q/scale*100,100);m.style.left=`clamp(70px,${pos}%,calc(100% - 70px))`;
+  $("stripTxt").textContent=q>0?`Votre revenu imposable divisé par ${num(r.effParts)} part${r.effParts>1?"s":""} : ${euro(q)}.`+(r.plafonnement?` Calcul sur ${num(r.effParts)} parts car le plafonnement du quotient familial s'applique (avantage des demi-parts limité à ${euro(r.plafondQF)}).`:" Chaque tranche n'est taxée qu'à son propre taux."):"Saisissez vos revenus : la barre se remplit tranche par tranche.";
+  // Détail
+  const L=[];const row=(a,b,c="")=>L.push(`<tr class="${c}"><td>${esc(a)}</td><td>${b}</td></tr>`);
+  const head=a=>L.push(`<tr class="h"><td colspan="2">${esc(a)}</td></tr>`);
+  head("Vos revenus");
+  if(r.salNet1+r.salNet2>0){row("Salaires après abattement ou frais",euro(r.salNet1+r.salNet2));row("Abattement / frais déduits",euro(r.abattSal1+r.abattSal2),"sub")}
+  if(r.pensionsNet>0)row("Retraites après abattement de 10 %",euro(r.pensionsNet));
+  if(r.microNet>0)row("Auto-entreprise / meublé après abattement",euro(r.microNet));
+  if(r.foncierNet)row(r.foncierNet<0?"Déficit foncier":"Revenus fonciers nets",euro(r.foncierNet));
+  if(r.deficitsImputes>0)row("dont déficits antérieurs déduits","−"+euro(r.deficitsImputes),"sub");
+  if(r.rcmBareme>0)row("Placements imposés au barème",euro(r.rcmBareme));
+  row("Revenu brut global",euro(r.revenuBrutGlobal));
+  if(r.chargesDeductibles>0)row("Sommes déduites (pensions, PER, CSG)","−"+euro(r.chargesDeductibles),"sub");if(r.csgDeductibleRCM>0)row("dont CSG déductible sur placements (6,8 %)","−"+euro(r.csgDeductibleRCM),"sub");
+  if(r.abattementAge>0)row("Abattement personnes âgées ou invalides","−"+euro(r.abattementAge),"sub");
+  if(r.abattementRattaches>0)row("Abattement enfants mariés rattachés","−"+euro(r.abattementRattaches),"sub");
+  row("Revenu net imposable",euro(r.rni),"tot");
+  head("Calcul de l'impôt");
+  if(r.plafonnement){row(`Impôt avec ${num(r.parts)} parts (avant plafonnement)`,euro(r.impotSansPlafond),"sub");row(`Impôt sur ${num(r.partsRef)} part${r.partsRef>1?"s":""} (sans les demi-parts)`,euro(r.impotRef),"sub");row("Plafonnement du quotient familial","−"+euro(r.plafondQF),"sub")}
+  row(r.plafonnement?"Impôt du barème après plafonnement":`Impôt du barème (${num(r.parts)} part${r.parts>1?"s":""})`,euro(r.impotBrut));
+  if(r.complement>0)row("dont réduction complémentaire","−"+euro(r.complement),"sub");
+  if(r.suppQuotient>0)row("dont revenus exceptionnels (quotient)",euro(r.suppQuotient),"sub");
+  if(r.decote>0)row("Décote (réduction pour revenus modestes)","−"+euro(r.decote),"sub");
+  if(r.tauxMin)row("Taux minimum non-résident",euro(r.impotApresDecote));
+  for(const [l,v] of r.detailReductions)row(l,"−"+euro(v),"sub");
+  if(r.reductions>r.reductionsImputees+.5)row("Réductions non utilisées (impôt trop faible)",euro(r.reductions-r.reductionsImputees),"sub");
+  if(r.pfu>0)row(r.avImpot>0?"Flat tax placements et assurance-vie":"Flat tax sur les placements (12,8 %)",euro(r.pfu));
+  if(r.cehr>0)row(r.cehrLissee?"Contribution sur les hauts revenus (lissée)":"Contribution sur les hauts revenus",euro(r.cehr));
+  if(r.plafonnementNiches>0)row("Plafonnement global des niches (10 000 €)",euro(r.plafonnementNiches));
+  if(r.sousSeuil)row("Impôt inférieur à 61 € : non recouvré","0 €","sub");
+  for(const [l,v] of r.detailCredits)row(l,"−"+euro(v),"sub");
+  if(r.cdhr>0)row("Contribution différentielle hauts revenus",euro(r.cdhr));
+  row(r.impotNet<0?"Crédit d'impôt remboursé":"Impôt sur le revenu",euro(r.impotNet),"tot");
+  if(r.prelevementsSociaux>0){row("Prélèvements sociaux",euro(r.prelevementsSociaux));if(r.psBanque>0)row("dont déjà retenus par la banque (dividendes, intérêts)",euro(r.psBanque),"sub");if(r.psAvis>0)row("dont à payer avec l'avis (loyers, plus-values, meublés)",euro(r.psAvis),"sub");row("Total impôt + prélèvements sociaux",euro(r.totalPrelevements),"tot")}
+  if(paiementsDeja(S).length||S.avanceRecue>0||S.acompteCDHR>0){if(r.psAvis>0)row("Impôt + prélèvements sociaux de l'avis",euro(r.impotNet+r.psAvis),"sub");paiementsDeja(S).forEach(([l,v])=>row(l,"−"+euro(v),"sub"));if(S.avanceRecue>0)row("Avance de janvier à rendre",euro(S.avanceRecue),"sub");if(S.acompteCDHR>0)row("Acompte de contribution différentielle","−"+euro(S.acompteCDHR),"sub");row(r.solde>=0?"Reste à payer":"Remboursement attendu",euro(Math.abs(r.solde)),"tot")}
+  $("detTab").innerHTML=L.join("");
+  $("warn").innerHTML=r.warnings.map(w=>`<li>${esc(w)}</li>`).join("");
+  $("y2026").setAttribute("aria-pressed",S.year===2026);$("y2025").setAttribute("aria-pressed",S.year===2025);$("y2024").setAttribute("aria-pressed",S.year===2024);renderActuBan();
+  return r;
+}
+let curTopic=null,curDec=1;
+function update(){save();refreshVisibility();renderResult();if($("dlg").open&&curTopic)renderComparator()}
+
+/* ================= Comparateurs ================= */
+const CMP={loyers:0,charges:0,km:0,jours:0,cv:5,autres:0};
+function choice(nameA,totA,okA,nameB,totB,okB,curA,differ,applyA,applyB){
+  const bestA=okA&&(!okB||totA<=totB),diff=Math.abs(totA-totB);
+  const opt=(n,t,ok,best,cur)=>`<div class="opt${best?" best":""}"><b>${esc(n)}</b><strong>${ok?euro(t):"Impossible"}</strong><small>${best?"Le plus avantageux":cur?"Choix actuel":"&nbsp;"}</small></div>`;
+  let h=`<h4>Ce que vous paieriez dans chaque cas</h4><div class="two">${opt(nameA,totA,okA,bestA&&diff>=1,curA)}${opt(nameB,totB,okB,!bestA&&diff>=1,!curA)}</div>`;
+  if(!okA||!okB)h+=`<p>Une des deux options n'est pas possible dans votre cas.</p>`;
+  else if(diff<1)h+=`<p>Les deux reviennent au même pour vous : gardez la plus simple, <b>${esc(nameA)}</b>.</p>`;
+  else h+=`<p>Avec <b>${esc(bestA?nameA:nameB)}</b>, vous payez <b>${euro(diff)} d'impôt en moins</b> par an : c'est le choix le plus avantageux pour vous.</p>`;
+  const chosenA=diff<1?curA:bestA;
+  if(((bestA===curA)||diff<1)&&!differ)h+=`<p class="ok">✓ C'est déjà le choix retenu dans votre simulation.</p>`;
+  else h+=`<button type="button" class="btn main" id="apply" style="width:100%">Utiliser « ${esc(chosenA?nameA:nameB)} » et ces chiffres dans ma simulation</button>`;
+  h+=`<p class="note">Chaque montant est ce que vous paieriez au total (impôt sur le revenu + prélèvements sociaux) avec le reste de votre simulation : le plus petit est le meilleur pour vous. Indiquez vos vrais frais, sans les gonfler : ils doivent pouvoir être justifiés. Estimation indicative.</p>`;
+  return{html:h,apply:chosenA?applyA:applyB};
+}
+function cmpRow(key,label,unit="€"){return`<div class="row"><label class="lab" for="c_${key}"><span>${esc(label)}</span></label><div class="money"><input id="c_${key}" data-c="${key}" inputmode="decimal" placeholder="0" value="${fmtField(CMP[key])}"><span>${unit}</span></div></div>`}
+function baremeKm(d,cv){const t=[[.529,.316,1065,.370],[.606,.340,1330,.407],[.636,.357,1395,.427],[.665,.374,1457,.447],[.697,.394,1515,.470]][Math.min(Math.max(cv,3),7)-3];return d<=5000?d*t[0]:d<=20000?d*t[1]+t[2]:d*t[3]}
+function comparatorShell(){
+  const t=curTopic;
+  if(t==="foncier")return`<div class="cmp"><h4>Vos chiffres de l'année</h4>${cmpRow("loyers","Loyers encaissés (hors charges récupérées)")}${cmpRow("charges","Charges payées : intérêts d'emprunt, travaux, taxe foncière, assurance, frais de gestion…")}<div id="cmpOut"></div></div>`;
+  if(t==="fraisReels")return`<div class="cmp">${couple()?`<div class="row"><span class="lab">Pour qui ?</span><div class="opts">${[1,2].map(d=>`<button type="button" data-cdec="${d}" aria-pressed="${curDec===d}">Déclarant ${d}</button>`).join("")}</div></div>`:""}<h4>Estimez vos frais</h4>${cmpRow("km","Distance domicile → travail (aller simple)","km")}${cmpRow("jours","Jours travaillés sur place dans l'année","jours")}<div class="row"><span class="lab"><span>Puissance de la voiture</span><small>Carte grise, case P.6</small></span><div class="cnt"><button type="button" data-cv="-1" aria-label="Moins">−</button><output id="cvOut"></output><button type="button" data-cv="1" aria-label="Plus">+</button></div></div>${cmpRow("autres","Autres frais justifiés (repas, formation, matériel…)")}<div id="cmpOut"></div></div>`;
+  if(t==="capitaux")return`<div class="cmp"><div id="cmpOut"></div></div>`;
+  return"";
+}
+let applyFn=null;
+function renderComparator(){
+  const out=$("cmpOut");if(!out)return;const t=curTopic;let res=null;
+  if(t==="foncier"){
+    const{loyers,charges}=CMP;
+    const micro={...S,regimeFoncier:"micro",loyersBruts:loyers},reel={...S,regimeFoncier:"reel",loyersBruts:loyers,foncierReelNet:loyers-charges};
+    if(loyers>0){
+      res=choice("Micro-foncier",totalDu(micro),loyers<=15000,"Régime réel",totalDu(reel),true,S.regimeFoncier==="micro",
+        S.regimeFoncier==="micro"?S.loyersBruts!==loyers:S.foncierReelNet!==loyers-charges,()=>{S=micro},()=>{S=reel});
+      res.html=`<p class="note">Abattement forfaitaire de 30 % : ${euro(loyers*.3)}. Vos charges réelles : ${euro(charges)}.</p>`+res.html;
+    }else out.innerHTML=`<p class="note">Entrez vos loyers : la comparaison s'affiche ici.</p>`;
+  }
+  if(t==="capitaux"){
+    if(S.dividendes+S.interets+S.plusValues>0)res=choice("Flat tax 12,8 %",totalDu({...S,optionBareme:false}),true,"Barème progressif",totalDu({...S,optionBareme:true}),true,!S.optionBareme,false,()=>{S.optionBareme=false},()=>{S.optionBareme=true});
+    else out.innerHTML=`<p class="note">Saisissez d'abord vos dividendes, intérêts ou plus-values dans le formulaire : la comparaison s'affichera ici.</p>`;
+  }
+  if(t==="fraisReels"){
+    const dec=couple()?curDec:1,sal=dec===1?S.salaires1:S.salaires2;
+    $("cvOut").textContent=CMP.cv===7?"7 CV et +":CMP.cv+" CV";
+    if(sal<=0)out.innerHTML=`<p class="note">Saisissez d'abord le salaire de ce déclarant : la comparaison s'affichera ici.</p>`;
+    else{
+      const total=Math.round(baremeKm(Math.min(CMP.km,40)*2*CMP.jours,CMP.cv)+CMP.autres);
+      const a10={...S},aR={...S};
+      if(dec===1){a10.fraisReels1=false;aR.fraisReels1=true;aR.montantFrais1=total}else{a10.fraisReels2=false;aR.fraisReels2=true;aR.montantFrais2=total}
+      const r10=compute(a10),abatt=dec===1?r10.abattSal1:r10.abattSal2;
+      const cur10=dec===1?!S.fraisReels1:!S.fraisReels2;
+      res=choice("Abattement 10 %",totalDu(a10),true,"Frais réels",totalDu(aR),total>0,cur10,!cur10&&(dec===1?S.montantFrais1:S.montantFrais2)!==total,()=>{S=a10},()=>{S=aR});
+      res.html=`<p>Abattement automatique de 10 % : <b>${euro(abatt)}</b>. Vos frais réels estimés : <b>${euro(total)}</b>.</p>`+res.html+`<p class="note">Barème kilométrique simplifié (voiture thermique, distance plafonnée à 40 km sauf justification). Gardez vos justificatifs.</p>`;
+    }
+  }
+  if(res){out.innerHTML=res.html;applyFn=res.apply}
+}
+function openHelp(topic,dec){
+  curTopic=topic;curDec=dec||1;const [title,text]=HELP[topic];
+  if(topic==="foncier"){CMP.loyers=S.loyersBruts;CMP.charges=S.regimeFoncier==="reel"&&S.loyersBruts>0?Math.max(0,S.loyersBruts-S.foncierReelNet):0}
+  $("dlgT").textContent=title.replace(/ \?$/,"\u00a0?");$("dlgB").innerHTML=md(text)+comparatorShell();
+  renderComparator();
+  const d=$("dlg");if(d.showModal)d.showModal();else d.setAttribute("open","");
+}
+
+
+/* Cases de la déclaration (même logique que l'outil « Où remplir quoi » de l'app) */
+function guideSections(i){
+  const c=i.situation==="couple",out=[],m=(code,l,v,d)=>({code,l,v:euro(v),d}),n=(code,l,v)=>({code,l,v:String(v)}),t=(code,l,d)=>({code,l,v:"À cocher",d});
+  const p1=[];p1.push({celibataire:t("C","Célibataire"),couple:t("M / O","Marié(e) : case M ; Pacsé(e) : case O"),divorce:t("D","Divorcé(e) ou séparé(e)"),veuf:t("V","Veuf / veuve")}[i.situation]);
+  if(i.enfants>0)p1.push(n("F","Enfants à charge (mineurs ou majeurs célibataires rattachés)",i.enfants));
+  if(i.enfantsInvalides>0)p1.push(n("G","Dont enfants titulaires de la carte d'invalidité",i.enfantsInvalides));
+  if(i.enfantsAlternes>0)p1.push(n("H","Enfants en résidence alternée",i.enfantsAlternes));
+  if(i.rattachesMaries>0)p1.push(n("N","Enfants mariés ou chargés de famille rattachés (personnes)",i.rattachesMaries));
+  if(!c&&i.parentIsole)p1.push(t("T","Vous vivez seul(e) avec vos enfants"));
+  if(!c&&i.caseL)p1.push(t("L","Vous avez élevé seul(e) un enfant pendant au moins 5 ans"));
+  if(i.invalide1)p1.push(t("P","Carte d'invalidité (vous)"));
+  if(c&&i.invalide2)p1.push(t("F","Carte d'invalidité (votre conjoint)","Case F de la rubrique « Personnes invalides »"));
+  if(i.combattant1)p1.push(t("W","Ancien combattant de plus de 74 ans (vous)"));
+  if(c&&i.combattant2)p1.push(t("S","Ancien combattant de plus de 74 ans (votre conjoint)"));
+  out.push({title:"Situation du foyer",lines:p1});
+  const s1=[];if(i.salaires1>0)s1.push(m("1AJ",c?"Salaires, déclarant 1":"Salaires",i.salaires1));
+  if(i.fraisReels1&&i.montantFrais1>0)s1.push(m("1AK","Frais réels, déclarant 1",i.montantFrais1,"Gardez vos justificatifs"));
+  if(c&&i.salaires2>0)s1.push(m("1BJ","Salaires, déclarant 2",i.salaires2));
+  if(c&&i.fraisReels2&&i.montantFrais2>0)s1.push(m("1BK","Frais réels, déclarant 2",i.montantFrais2,"Gardez vos justificatifs"));
+  if(i.pensions1>0)s1.push(m("1AS",c?"Pensions et retraites, déclarant 1":"Pensions et retraites",i.pensions1));
+  if(c&&i.pensions2>0)s1.push(m("1BS","Pensions et retraites, déclarant 2",i.pensions2));
+  out.push({title:"1 · Salaires et pensions",lines:s1});
+  const s2=[];if(i.dividendes>0)s2.push(m("2DC","Dividendes",i.dividendes));
+  if(i.interets>0)s2.push(m("2TR","Intérêts et autres produits de placement",i.interets));
+  if(i.plusValues>0)s2.push(m("3VG","Plus-values de cession de valeurs mobilières",i.plusValues));
+  if(i.moinsValues>0&&i.plusValues>0)s2.push(m("3VH / 2074","Moins-values antérieures imputées",Math.min(i.moinsValues,i.plusValues),"Calculées sur la déclaration 2074"));
+  if(i.optionBareme&&i.pvAbatt50+i.pvAbatt65>0)s2.push(m("3SG","Abattement pour durée de détention",i.pvAbatt50*.5+i.pvAbatt65*.65,"Montant approximatif ; détail sur la 2074"));
+  if(i.avPlus8>0)s2.push(m("2CH","Assurance-vie de plus de 8 ans : produits",i.avPlus8,"Puis 2VV / 2WW selon l'imprimé de l'assureur"));
+  if(i.avMoins8>0)s2.push(m("2ZZ","Assurance-vie de moins de 8 ans : produits",i.avMoins8));
+  if(i.acomptesCapitaux>0)s2.push(m("2CK","Prélèvement forfaitaire déjà payé à la banque",i.acomptesCapitaux,"Souvent prérempli ; déduit du solde comme un acompte"));
+  if(i.optionBareme&&i.dividendes+i.interets>0)s2.push(m("2BH","Revenus déjà soumis aux prélèvements sociaux",i.dividendes+i.interets,"Ouvre droit à la CSG déductible ; souvent prérempli"));
+  const cap=i.dividendes+i.interets+i.plusValues+i.avMoins8+i.avPlus8;
+  if(cap>0)s2.push(i.optionBareme?t("2OP","Option pour le barème progressif","Ne la cochez que si c'est plus avantageux"):{code:"2OP",l:"Option pour le barème : ne pas cocher (flat tax 12,8 %)",v:"Non cochée"});
+  out.push({title:"2 et 3 · Placements",lines:s2});
+  const s4=[];if(i.regimeFoncier==="micro"&&i.loyersBruts>0)s4.push(m("4BE","Loyers bruts (micro-foncier)",i.loyersBruts));
+  else if(i.regimeFoncier==="reel"&&i.foncierReelNet>0)s4.push(m("4BA","Résultat foncier (régime réel)",i.foncierReelNet,"Calculé sur la déclaration annexe 2044"));
+  else if(i.regimeFoncier==="reel"&&i.foncierReelNet<0)s4.push(m("4BC","Déficit imputable sur le revenu global",Math.min(-i.foncierReelNet,10700),"Le reste du déficit va en 4BB (déclaration 2044)"));
+  if(i.deficitsFonciersAnterieurs>0)s4.push(m("4BD","Déficits fonciers antérieurs non encore imputés",i.deficitsFonciersAnterieurs));
+  out.push({title:"4 · Revenus fonciers",lines:s4});
+  const s5=[];if(i.microBICVente>0)s5.push(m("5KO","Micro-BIC : ventes de marchandises",i.microBICVente));
+  if(i.microBICServices>0)s5.push(m("5KP","Micro-BIC : prestations de services",i.microBICServices));
+  if(i.microBNC>0)s5.push(m("5HQ","Micro-BNC : recettes",i.microBNC));
+  if(i.meubleClasse>0)s5.push(m("5NG","Meublé de tourisme classé : recettes",i.meubleClasse,"Locations meublées non professionnelles"));
+  if(i.meubleNonClasse>0)s5.push(m("5NH","Meublé de tourisme non classé : recettes",i.meubleNonClasse,"Locations meublées non professionnelles"));
+  if(i.meubleLongue>0)s5.push(m("5NI","Location meublée à l'année : recettes",i.meubleLongue,"Locations meublées non professionnelles"));
+  out.push({title:"5 · Micro-entreprise et location meublée (2042-C-PRO)",lines:s5});
+  const s6=[];if(i.pensionAlimentaire>0)s6.push(m("6EL / 6GU","Pension alimentaire versée",i.pensionAlimentaire,"6EL pour un enfant majeur (6EM pour le 2e), 6GU pour un ex-conjoint ou un enfant mineur"));
+  if(i.per1>0)s6.push(m("6NS",c?"Versements PER, déclarant 1":"Versements PER",i.per1));
+  if(c&&i.per2>0)s6.push(m("6NT","Versements PER, déclarant 2",i.per2));
+  if(i.csgDeductible>0)s6.push(m("6DE","CSG déductible",i.csgDeductible));
+  out.push({title:"6 · Charges déductibles",lines:s6});
+  if(i.revExceptionnels>0)out.push({title:"0 · Revenus exceptionnels (2042-C)",lines:[m("0XX","Revenus exceptionnels (système du quotient)",i.revExceptionnels)]});
+  const s7=[];if(i.donsAide>0)s7.push(m("7UD","Dons aux organismes d'aide aux personnes en difficulté",i.donsAide));
+  if(i.dons>0)s7.push(m("7UF","Autres dons (intérêt général)",i.dons));
+  if(i.scolCollege>0)s7.push(n("7EA","Enfants au collège",i.scolCollege));
+  if(i.scolLycee>0)s7.push(n("7EC","Enfants au lycée",i.scolLycee));
+  if(i.scolSup>0)s7.push(n("7EF","Enfants dans l'enseignement supérieur",i.scolSup));
+  if(i.scolCollegeAlt>0)s7.push(n("7EB","Enfants au collège en résidence alternée",i.scolCollegeAlt));
+  if(i.scolLyceeAlt>0)s7.push(n("7ED","Enfants au lycée en résidence alternée",i.scolLyceeAlt));
+  if(i.scolSupAlt>0)s7.push(n("7EG","Enfants dans le supérieur en résidence alternée",i.scolSupAlt));
+  if(i.emploiDomicile>0)s7.push(m("7DB","Emploi d'un salarié à domicile",i.emploiDomicile));
+  if(i.gardeEnfants>0)s7.push(m("7GA","Frais de garde (enfant de moins de 6 ans)",i.gardeEnfants,"Un enfant par case : 7GA, 7GB, 7GC…"));
+  if(i.ehpad>0)s7.push(m("7CD","Dépenses d'accueil en EHPAD",i.ehpad));
+  out.push({title:"7 · Réductions et crédits d'impôt",lines:s7});
+  const s8=[];if(i.dejaPreleve>0)s8.push(m("8HV",c?"Retenue à la source, déclarant 1":"Retenue à la source sur salaires et pensions",i.dejaPreleve,"Prérempli : vérifiez le montant"));
+  if(c&&i.dejaPreleve2>0)s8.push(m("8IV","Retenue à la source, déclarant 2",i.dejaPreleve2,"Prérempli : vérifiez le montant"));
+  if(i.acomptesPAS>0)s8.push(m("8HW","Acomptes d'impôt prélevés sur le compte",i.acomptesPAS,"Revenus fonciers, micro-entreprise… (8IW pour la part du déclarant 2)"));
+  if(i.acomptesPS>0)s8.push(m("8HX","Acomptes de prélèvements sociaux",i.acomptesPS,"Revenus fonciers (8IX pour la part du déclarant 2)"));
+  if(i.acompteCDHR>0)s8.push(m("8HR","Acompte de contribution différentielle versé",i.acompteCDHR,"8HS pour le déclarant 2"));
+  if(i.nonResident&&i.revenusMondiaux>0)s8.push(m("8TM","Revenus mondiaux (taux moyen)",i.revenusMondiaux));
+  out.push({title:"8 · Impôt déjà payé et divers",lines:s8});
+  return out.filter(x=>x.lines.length);
+}
+/* ================= PDF ================= */
+let dl=null;try{window.claude?.use?.("downloads").then(x=>{dl=x}).catch(()=>{})}catch(e){}
+const plain=s=>String(s).replace(/[  ]/g," ").replace(/−/g,"-").replace(/→/g,"->").replace(/[«»]/g,'"');
+function pdfBytes(){
+  const r=compute(S),{jsPDF}=window.jspdf;const doc=new jsPDF({unit:"mm",format:"a4"});
+  const W=210,M=18;let y=20;
+  const line=(l,v,o={})=>{if(y>275){doc.addPage();y=20}doc.setFont("helvetica",o.b?"bold":"normal");doc.setFontSize(o.s||10.5);doc.setTextColor(o.c||"#0a2540");doc.text(plain(l),M+(o.i||0),y);if(v!==undefined)doc.text(plain(v),W-M,y,{align:"right"});y+=o.h||6};
+  const para=(t,s=9,c="#4a5f78")=>{doc.setFont("helvetica","normal");doc.setFontSize(s);doc.setTextColor(c);for(const l of doc.splitTextToSize(plain(t),W-2*M)){if(y>278){doc.addPage();y=20}doc.text(l,M,y);y+=s*.45}y+=2};
+  const head=t=>{y+=3;line(t,undefined,{b:true,s:12.5,h:7});doc.setDrawColor("#d5e0ea");doc.line(M,y-5,W-M,y-5)};
+  doc.setFillColor("#0a2540");doc.rect(0,0,W,38,"F");
+  const logo=(x,y0,sz)=>{doc.setFillColor("#111111");doc.roundedRect(x,y0,sz,sz,sz*.23,sz*.23,"F");doc.setFont("helvetica","bold");const fs=sz*.92;doc.setFontSize(fs);
+    const parts=[["2","#ffffff"],["€","#facc15"],["42","#ffffff"]],wd=parts.reduce((a,[t])=>a+doc.getTextWidth(t),0);let cx=x+(sz-wd)/2;const by=y0+sz/2+fs*.125;
+    parts.forEach(([t,c])=>{doc.setTextColor(c);doc.text(t,cx,by);cx+=doc.getTextWidth(t)})};
+  doc.setDrawColor("#2c4a6b");doc.setLineWidth(.3);logo(M,8,22);
+  doc.setTextColor("#ffffff");doc.setFont("helvetica","bold");doc.setFontSize(18);doc.text("Simulation de l'impôt sur le revenu",M+28,16);
+  doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text(plain(PARAMS[S.year].label+" - établie le "+new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})),M+28,23);
+  doc.setFontSize(22);doc.setFont("helvetica","bold");doc.text(plain(euro(r.impotNet)),W-M,30,{align:"right"});
+  doc.setFontSize(9);doc.setFont("helvetica","normal");doc.setTextColor("#ffffff");doc.text("Impôt sur le revenu estimé",M+28,31);
+  y=48;para("SIMULATION À TITRE INDICATIF. Elle ne constitue ni un avis d'imposition, ni un conseil fiscal ; seul le calcul de l'administration fiscale fait foi.",9.5,"#9a4a00");
+  const G=guideSections(S);
+  const cline=(code,l,v,d)=>{const lw=W-2*M-26-32,ls=doc.splitTextToSize(plain(l),lw);if(y+ls.length*4.6+(d?4:0)>280){doc.addPage();y=20}
+    doc.setFont("courier","bold");doc.setFontSize(10);doc.setTextColor("#0b4f9c");doc.text(plain(code),M,y);
+    doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor("#0a2540");ls.forEach((t,k)=>doc.text(t,M+26,y+k*4.6));
+    doc.text(plain(v),W-M,y,{align:"right"});y+=ls.length*4.6;
+    if(d){doc.setFontSize(8);doc.setTextColor("#6b7f95");const ds=doc.splitTextToSize(plain(d),lw);ds.forEach(t=>{doc.text(t,M+26,y-0.6);y+=3.6})}
+    y+=1.6};
+  const chead=(v="Montant")=>{doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor("#6b7f95");doc.text("Case",M,y);doc.text("Ligne de la déclaration",M+26,y);doc.text(v,W-M,y,{align:"right"});y+=5};
+  head("Votre foyer");chead("Valeur");
+  G[0].lines.forEach(x=>cline(x.code,x.l,x.v,x.d));cline("","Nombre de parts (calculé)",num(r.parts));
+  head("Montants saisis et cases à remplir");chead();
+  if(G.length<2)line("Aucun montant saisi","-");
+  G.slice(1).forEach(sec=>{y+=1;line(sec.title,undefined,{b:true,s:10,c:"#0b4f9c",h:5.5});sec.lines.forEach(x=>cline(x.code,x.l,x.v,x.d))});
+  para("Cases de la déclaration 2042 (et 2042-C / 2042-C-PRO). Certains montants sont préremplis : vérifiez-les plutôt que de les retaper.",8.5);
+  head("Calcul");
+  line("Revenu brut global",euro(r.revenuBrutGlobal));if(r.chargesDeductibles)line("Charges déduites","-"+euro(r.chargesDeductibles));if(r.csgDeductibleRCM)line("dont CSG déductible sur placements (6,8 % de la case 2BH)","-"+euro(r.csgDeductibleRCM),{i:4,s:9.5});if(r.abattementAge)line("Abattement personnes âgées ou invalides","-"+euro(r.abattementAge));if(r.abattementRattaches)line("Abattement enfants mariés rattachés","-"+euro(r.abattementRattaches));
+  line("Revenu net imposable",euro(r.rni),{b:true});line(`Quotient familial (par part, ${num(r.parts)} parts)`,euro(r.quotient));
+  line("Taux marginal / taux moyen",pct(r.tmi,0)+" / "+pct(r.tauxMoyen));
+  if(r.plafonnement)para(`Barème appliqué sur ${num(r.partsRef)} parts (plafonnement du quotient familial) :`,9.5,"#4a5f78");
+  r.brackets.forEach(b=>{if(b.base>0)line(`Tranche à ${pct(b.rate,0)} sur ${euro(b.base)}`,euro(b.tax),{i:4,s:9.5,c:"#4a5f78",h:5})});
+  if(r.plafonnement){line(`Impôt avec ${num(r.parts)} parts (avant plafonnement)`,euro(r.impotSansPlafond));line(`Impôt sur ${num(r.partsRef)} parts (sans les demi-parts)`,euro(r.impotRef));line("Plafonnement du quotient familial","-"+euro(r.plafondQF))}
+  line("Impôt brut",euro(r.impotBrut));if(r.decote)line("Décote","-"+euro(r.decote));
+  r.detailReductions.forEach(([l,v])=>line(l,"-"+euro(v)));
+  if(r.pfu)line("Prélèvement forfaitaire 12,8 %",euro(r.pfu));if(r.cehr)line("Contribution hauts revenus",euro(r.cehr));if(r.plafonnementNiches)line("Plafonnement global des niches",euro(r.plafonnementNiches));if(r.cdhr)line("Contribution différentielle hauts revenus",euro(r.cdhr));
+  r.detailCredits.forEach(([l,v])=>line(l,"-"+euro(v)));
+  line(r.impotNet<0?"Crédit d'impôt remboursé":"Impôt sur le revenu net",euro(r.impotNet),{b:true,s:12,h:7});
+  if(r.prelevementsSociaux){line("Prélèvements sociaux",euro(r.prelevementsSociaux));if(r.psBanque&&r.psAvis){line("dont retenus par la banque",euro(r.psBanque),{i:4,s:9.5});line("dont à payer avec l'avis",euro(r.psAvis),{i:4,s:9.5})}line("Total",euro(r.totalPrelevements),{b:true})}
+  paiementsDeja(S).forEach(([l,v])=>line(l,"-"+euro(v)));
+  if(S.avanceRecue)line("Avance de janvier à rendre",euro(S.avanceRecue));if(S.acompteCDHR)line("Acompte de contribution différentielle","-"+euro(S.acompteCDHR));
+  if(paiementsDeja(S).length||S.avanceRecue||S.acompteCDHR)line(r.solde>=0?"Reste à payer":"Remboursement attendu",euro(Math.abs(r.solde)),{b:true});
+  if(r.warnings.length){head("À noter");r.warnings.forEach(w=>para("- "+w,9.5,"#0a2540"))}
+  y+=4;para(document.querySelector("footer p").textContent,8.5);para(document.querySelectorAll("footer p")[1].textContent,8.5);
+  const np=doc.getNumberOfPages();for(let k=1;k<=np;k++){doc.setPage(k);logo(M,284,6);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor("#8a9bb0");
+    doc.text("Simulation réalisée avec 2042, simulateur indépendant d'impôt sur le revenu",M+8.5,288.2);doc.text(k+" / "+np,W-M,288.2,{align:"right"})}
+  return doc.output("arraybuffer");
+}
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2600)}
+async function doPdf(){
+  const note=$("pdfNote");note.hidden=true;
+  if(!window.jspdf){note.hidden=false;note.textContent="Le module PDF n'a pas pu se charger. Utilisez « Copier le résumé ».";return}
+  const name=`simulation-impot-${S.year}.pdf`;
+  if(dl){try{await dl.save({filename:name,data:pdfBytes()});toast("PDF enregistré")}catch(e){if(e&&e.code!=="declined"){note.hidden=false;note.textContent="Le téléchargement n'est pas possible ici. Utilisez « Copier le résumé »."}}return}
+  try{const u=URL.createObjectURL(new Blob([pdfBytes()],{type:"application/pdf"}));const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+  catch(e){note.hidden=false;note.textContent="Le téléchargement n'est pas possible ici. Utilisez « Copier le résumé »."}
+}
+function summary(){
+  const r=compute(S);const t=[...document.querySelectorAll("#detTab tr")].map(tr=>[...tr.cells].map(c=>c.textContent).join(" : ")).join("\n");
+  return plain(`Simulation impôt sur le revenu - ${PARAMS[S.year].label}\nImpôt estimé : ${euro(r.impotNet)} (${num(r.parts)} parts, taux marginal ${pct(r.tmi,0)})\n\n${t}\n\nSimulation à titre indicatif uniquement ; seul le calcul de l'administration fiscale fait foi.`);
+}
+
+/* ================= Événements ================= */
+buildForm();fillForm();refreshVisibility();renderResult();
+const form=$("form");
+form.addEventListener("submit",e=>e.preventDefault());
+form.addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;const f=FIELDS.find(x=>x.k===k);
+  if(f.t==="money"){let v=parse(e.target.value);if(!f.neg)v=Math.max(0,v);S[k]=v}
+  else if(f.t==="bool")S[k]=e.target.checked;else if(f.t==="select")S[k]=e.target.value;update()});
+form.addEventListener("change",e=>{const k=e.target.dataset.k;if(k&&e.target.tagName==="SELECT"){S[k]=e.target.value;if(!couple()&&S.situation==="veuf")S.parentIsole=false;update()}});
+form.addEventListener("focusout",e=>{if(e.target.dataset.k&&e.target.tagName==="INPUT"&&e.target.type!=="checkbox")e.target.value=fmtField(S[e.target.dataset.k])});
+form.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.help){openHelp(b.dataset.help,+b.dataset.dec||1);return}
+  const k=b.dataset.incK||b.dataset.decK;
+  if(k){const f=FIELDS.find(x=>x.k===k);const mx=f.max?f.max():20;S[k]=Math.max(0,Math.min(mx,S[k]+(b.dataset.incK?1:-1)));
+    if(S.enfantsInvalides>S.enfants)S.enfantsInvalides=S.enfants;fillForm();update();return}
+  if(b.dataset.optK){S[b.dataset.optK]=b.dataset.v;fillForm();update()}});
+$("y2026").onclick=()=>{S.year=2026;update()};$("y2025").onclick=()=>{S.year=2025;update()};$("y2024").onclick=()=>{S.year=2024;update()};
+$("dlgX").onclick=()=>$("dlg").close();
+$("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close()});
+$("dlg").addEventListener("input",e=>{const c=e.target.dataset.c;if(c){CMP[c]=Math.max(0,parse(e.target.value));renderComparator()}});
+$("dlg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id==="apply"&&applyFn){applyFn();fillForm();update();toast("Choix appliqué à votre simulation")}
+  if(b.dataset.cdec){curDec=+b.dataset.cdec;$("dlgB").querySelectorAll("[data-cdec]").forEach(x=>x.setAttribute("aria-pressed",x===b));renderComparator()}
+  if(b.dataset.cv){CMP.cv=Math.min(7,Math.max(3,CMP.cv+ +b.dataset.cv));renderComparator()}});
+$("pdf").onclick=doPdf;
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast("Résumé copié")}catch(e){toast("Copie impossible ici")}};
+let armed=false;
+$("reset").onclick=()=>{if(!armed){armed=true;$("reset").textContent="Confirmer l'effacement";setTimeout(()=>{armed=false;$("reset").textContent="Tout effacer"},4000);return}
+  armed=false;$("reset").textContent="Tout effacer";S={...DEFAULT,year:S.year};fillForm();update();toast("Simulation effacée")};
+const io=new IntersectionObserver(es=>{for(const e of es)$("mini").classList.toggle("on",!e.isIntersecting&&innerWidth<900)});io.observe($("resTop"));
+/* ================= Accueil, mémento, à propos ================= */
+const WKEY="welcome.seen.v1";let wp=0;
+const openD=id=>{if(id==="actu")renderActu();const d=$(id);if(d.showModal)d.showModal();else d.setAttribute("open","")};
+function wShow(p){wp=Math.max(0,Math.min(3,p));document.querySelectorAll("#wel .wp").forEach(x=>x.hidden=+x.dataset.p!==wp);
+  document.querySelectorAll("#wel .dots i").forEach((x,i)=>x.classList.toggle("on",i===wp));
+  $("wBack").style.visibility=wp>0?"visible":"hidden";$("wNext").style.visibility=wp<3?"visible":"hidden";$("wSkip").hidden=wp===3}
+function wEnd(){try{localStorage.setItem(WKEY,"1")}catch(e){}$("wel").close()}
+function wOpen(){document.querySelectorAll("dialog[open]").forEach(d=>d.close());wShow(0);openD("wel")}
+$("wNext").onclick=()=>wShow(wp+1);$("wBack").onclick=()=>wShow(wp-1);
+$("wSkip").onclick=wEnd;$("wGo").onclick=wEnd;
+$("wEx").onclick=()=>{S={...DEFAULT,year:S.year,situation:"couple",enfants:2,salaires1:32000,salaires2:26000};fillForm();update();wEnd();toast("Exemple chargé : modifiez-le librement")};
+$("wel").addEventListener("cancel",()=>{try{localStorage.setItem(WKEY,"1")}catch(e){}});
+let tx=null;$("wel").addEventListener("touchstart",e=>{tx=e.touches[0].clientX},{passive:true});
+$("wel").addEventListener("touchend",e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(dx<-50)wShow(wp+1);else if(dx>50)wShow(wp-1)});
+function ifiCompute(brut,rp,dettes){const r={net:0,bareme:0,decote:0,impot:0,ok:false};rp=Math.min(Math.max(0,rp),Math.max(0,brut));
+  r.net=Math.max(0,brut-rp*.3-Math.max(0,dettes));if(r.net<13e5)return r;r.ok=true;
+  for(const[lo,hi,t]of[[8e5,13e5,.005],[13e5,257e4,.007],[257e4,5e6,.01],[5e6,1e7,.0125],[1e7,Infinity,.015]])r.bareme+=Math.max(0,Math.min(r.net,hi)-lo)*t;
+  if(r.net<14e5)r.decote=Math.max(0,17500-.0125*r.net);r.impot=Math.round(Math.max(0,r.bareme-r.decote));return r}
+window.__engine.ifi=ifiCompute;
+const IFIK="ifi.v1";let IF={b:0,r:0,d:0};try{IF={...IF,...JSON.parse(localStorage.getItem(IFIK)||"{}")}}catch(e){}
+function ifiRender(){const r=ifiCompute(IF.b,IF.r,IF.d);const kv=(a,b,bold)=>`<div class="kv"><span>${a}</span>${bold?`<b>${b}</b>`:`<span>${b}</span>`}</div>`;
+  $("ifiOut").innerHTML=kv("Patrimoine net taxable",euro(r.net),1)+(r.ok?kv("Barème",euro(r.bareme))+(r.decote>0?kv("Décote (entre 1,3 et 1,4 M€)","−"+euro(r.decote)):"")+kv("IFI à payer",euro(r.impot),1)
+    :`<p style="margin:8px 0 0">${IF.b>0?"Vous êtes <b>sous le seuil de 1,3 million</b> : pas d'IFI, et rien à déclarer.":"Entrez la valeur de vos biens pour savoir si vous êtes concerné(e)."}</p>`)}
+[["ifiB","b"],["ifiR","r"],["ifiD","d"]].forEach(([id,k])=>{const el=$(id);el.value=IF[k]?fmtField(IF[k]):"";el.addEventListener("input",()=>{IF[k]=parse(el.value);try{localStorage.setItem(IFIK,JSON.stringify(IF))}catch(e){}ifiRender()});el.addEventListener("blur",()=>{el.value=IF[k]?fmtField(IF[k]):""})});
+ifiRender();
+document.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o)openD(o.dataset.open);const c=e.target.closest("[data-close]");if(c)c.closest("dialog").close()});
+try{const ua=navigator.userAgent;if(/Macintosh/.test(ua)&&!(navigator.maxTouchPoints>1))$("macDl").hidden=false}catch(e){}
+$("macDl").onclick=e=>{e.preventDefault();openD("mac")};
+["memo","about","mac"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target===$(id))$(id).close()}));
+$("replay").onclick=wOpen;$("replay2").onclick=wOpen;
+$("share").onclick=async()=>{const url="https://alexgab104.github.io/2042/";
+  try{if(navigator.share){await navigator.share({title:"2042",text:"Un simulateur d'impôt sur le revenu simple et gratuit :",url});return}}catch(e){return}
+  try{await navigator.clipboard.writeText(url);toast("Lien copié")}catch(e){toast(url)}};
+try{if(!localStorage.getItem(WKEY))setTimeout(wOpen,300)}catch(e){}
+try{window.claude?.hot?.snapshot?.(()=>S)}catch(e){}
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</body>
+</html>
