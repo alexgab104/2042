@@ -194,7 +194,7 @@ a.hl{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
   <div class="wrap">
     <div class="head">
       <div class="brand"><span class="logo" aria-hidden="true">2<i>€</i>42</span><h1>Simulateur d'impôt sur le revenu</h1></div>
-      <div class="hlinks"><a class="hl mac" id="macDl" href="2042-1.0.dmg" download hidden>⬇ Télécharger pour Mac</a><button type="button" class="hl" id="actuBtn" data-open="actu">📰 Actu fiscale<i class="pt" id="actuDot" hidden></i></button><button type="button" class="hl" data-open="memo">Comment ça marche&nbsp;?</button><button type="button" class="hl" data-open="about">À propos</button></div>
+      <div class="hlinks"><a class="hl mac" id="macDl" href="2042-1.0.dmg" download hidden>⬇ Télécharger pour Mac</a><a class="hl" id="iosBeta" href="https://testflight.apple.com/join/7eQ7dW2T" target="_blank" rel="noopener">📱 Tester sur iPhone (bêta)</a><button type="button" class="hl" id="actuBtn" data-open="actu">📰 Actu fiscale<i class="pt" id="actuDot" hidden></i></button><button type="button" class="hl" data-open="memo">Comment ça marche&nbsp;?</button><button type="button" class="hl" data-open="about">À propos</button></div>
       <div class="seg" role="group" aria-label="Année des revenus">
         <button type="button" id="y2026" aria-pressed="false">Revenus 2026 <small class="proj">projet</small></button>
         <button type="button" id="y2025" aria-pressed="true">Revenus 2025</button>
@@ -245,7 +245,7 @@ a.hl{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 </main>
 
 <footer class="wrap">
-  <div class="flinks"><button type="button" data-open="mac">Télécharger l'app pour Mac</button><button type="button" data-open="memo">Comment ça marche</button><button type="button" data-open="about">À propos</button><button type="button" id="replay">Revoir la présentation</button></div>
+  <div class="flinks"><button type="button" data-open="mac">Télécharger l'app pour Mac</button><button type="button" data-open="iphone">Tester l'app iPhone (bêta)</button><button type="button" data-open="memo">Comment ça marche</button><button type="button" data-open="about">À propos</button><button type="button" id="replay">Revoir la présentation</button></div>
   <p><b>À titre indicatif.</b> Cette simulation repose sur les informations saisies et sur une modélisation simplifiée de la législation fiscale française ; elle peut différer du montant réellement dû. Elle ne constitue ni un avis d'imposition, ni une déclaration de revenus, ni un conseil fiscal, juridique ou financier, et n'engage pas la responsabilité de son auteur. Seul le calcul de l'administration fiscale (DGFiP) fait foi : pour une estimation officielle, utilisez le simulateur d'impots.gouv.fr ou consultez un professionnel.</p>
   <p>Simplifications : arriérés de salaires (calculés comme des revenus exceptionnels), assurance-vie au-delà de 150 000 € de versements, conventions fiscales des non-résidents, plafonnement de l'IFI.</p>
   <p>Pour l'avoir comme une app sur iPhone : dans Safari, touchez Partager puis « Sur l'écran d'accueil ».</p>
@@ -366,7 +366,7 @@ a.hl{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 <dialog id="mac" aria-labelledby="macT">
   <div class="dh"><h3 id="macT">2042 pour Mac</h3><button type="button" class="btn" data-close>OK</button></div>
   <div class="db">
-    <div class="ab"><span class="logo xl" aria-hidden="true">2<i>€</i>42</span><p style="margin-top:12px">Version 1.0 · 1,9&nbsp;Mo · gratuite</p></div>
+    <div class="ab"><span class="logo xl" aria-hidden="true">2<i>€</i>42</span><p style="margin-top:12px">Version 1.0 · 2,4&nbsp;Mo · gratuite</p></div>
     <p>Le simulateur, plus les outils : guide case par case, chasseur d'économies, optimiseur PER, régularisation de septembre, historique… Tout reste sur votre Mac.</p>
     <a class="btn main" href="2042-1.0.dmg" download style="display:block;text-align:center;text-decoration:none;line-height:26px">⬇ Télécharger 2042 pour Mac</a>
     <div class="card" style="margin-top:14px"><h4>Installation</h4><ol style="margin:0;padding-left:1.2em">
@@ -375,7 +375,20 @@ a.hl{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
       <li>Ouvrez 2042 depuis le dossier Applications.</li></ol></div>
     <div class="card"><h4>La première fois</h4><p style="margin:0 0 6px">macOS peut afficher «&nbsp;Apple n'a pas pu vérifier…&nbsp;» : c'est normal, l'app n'est pas distribuée par l'App Store.</p>
       <p style="margin:0">Cliquez sur <b>Terminé</b>, puis ouvrez <b>Réglages Système &gt; Confidentialité et sécurité</b> et, tout en bas, cliquez sur <b>Ouvrir quand même</b>. Ensuite, l'app s'ouvre normalement.</p></div>
-    <p class="note">Nécessite macOS 14 (Sonoma) ou plus récent, Mac Apple (M1, M2…) ou Intel. Pas encore disponible sur iPhone : utilisez cette page, et ajoutez-la à l'écran d'accueil.</p>
+    <p class="note">Nécessite macOS 14 (Sonoma) ou plus récent, Mac Apple (M1, M2…) ou Intel. Sur iPhone, la version bêta est ouverte à tous via TestFlight.</p>
+  </div>
+</dialog>
+<dialog id="iphone" aria-labelledby="iphoneT">
+  <div class="dh"><h3 id="iphoneT">2042 pour iPhone (bêta)</h3><button type="button" class="btn" data-close>OK</button></div>
+  <div class="db">
+    <div class="ab"><span class="logo xl" aria-hidden="true">2<i>€</i>42</span><p style="margin-top:12px">Version bêta gratuite · iPhone, iPad et Apple Watch</p></div>
+    <p>L'app iPhone est en test avant sa sortie sur l'App Store. Vous pouvez l'essayer dès maintenant avec TestFlight, l'application de test d'Apple.</p>
+    <a class="btn main" href="https://testflight.apple.com/join/7eQ7dW2T" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;line-height:26px">📱 Rejoindre la bêta</a>
+    <div class="card" style="margin-top:14px"><h4>Comment faire</h4><ol style="margin:0;padding-left:1.2em">
+      <li>Ouvrez ce lien <b>sur votre iPhone</b> :<br><span style="white-space:nowrap;font-weight:600">testflight.apple.com/join/7eQ7dW2T</span></li>
+      <li>Installez l'app <b>TestFlight</b> si elle vous est proposée.</li>
+      <li>Touchez <b>Accepter</b>, puis <b>Installer</b>.</li></ol></div>
+    <p class="note">Une bêta peut contenir des imperfections. Vos simulations restent sur votre iPhone : rien n'est envoyé. Chaque version de test expire au bout de 90 jours, TestFlight vous propose alors la suivante.</p>
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
@@ -1162,6 +1175,7 @@ ifiRender();
 document.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o)openD(o.dataset.open);const c=e.target.closest("[data-close]");if(c)c.closest("dialog").close()});
 try{const ua=navigator.userAgent;if(/Macintosh/.test(ua)&&!(navigator.maxTouchPoints>1))$("macDl").hidden=false}catch(e){}
 $("macDl").onclick=e=>{e.preventDefault();openD("mac")};
+$("iosBeta").onclick=e=>{const ua=navigator.userAgent;const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);if(!ios){e.preventDefault();openD("iphone")}};
 ["memo","about","mac"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target===$(id))$(id).close()}));
 $("replay").onclick=wOpen;$("replay2").onclick=wOpen;
 $("share").onclick=async()=>{const url="https://alexgab104.github.io/2042/";
